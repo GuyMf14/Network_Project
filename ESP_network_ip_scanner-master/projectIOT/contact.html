@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>צור קשר — ESP32 Network Tools</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header>
+  <div class="container nav">
+    <div class="brand">
+      <a class="logo" href="index.html"><img src="img/Logo.png" alt="לוגו האתר" style="width:34px;height:34px"/></a>
+      <div>
+        <div class="brand-title">ESP32 Network Tools</div>
+        <div class="brand-subtitle">צור קשר</div>
+      </div>
+    </div>
+    <nav id="navLinks" class="nav-links" aria-label="ניווט">
+      <a href="index.html">בית</a>
+      <a href="about.html">אודות</a>
+      <a href="gallery.html">גלריה</a>
+      <a href="contact.html">צור קשר</a>
+       <a href="admin.html">מנהל</a>
+    </nav>
+  </div>
+</header>
+
+<main class="container">
+  <div class="panel">
+    <h1>צור קשר — שלח/י משוב על הפרויקט</h1>
+
+    <form id="contactForm" class="contact-form" novalidate>
+      <div class="form-row">
+        <label for="name">שם פרטי ומשפחה</label>
+        <input id="name" name="name" type="text" placeholder=" נדב צירקוס משמיד העולמות" required>
+      </div>
+
+      <div class="form-row">
+        <label for="email">דוא&quot;ל</label>
+        <input id="email" name="email" type="text" placeholder="email@example.com">
+      </div>
+
+      <div class="form-row">
+        <label for="short">תקשקש טיפה</label>
+        <input id="short" name="short" type="text" placeholder="נדב צירקוס שנוזל">
+      </div>
+
+      <div class="form-row">
+        <label for="long">תתחיל לקשקש המון</label>
+        <textarea id="long" name="long" placeholder="תיאור מפורט/הערות ..."></textarea>
+      </div>
+
+      <div class="form-row">
+        <label>איזה ציון אני אתן על האתר?</label>
+        <div class="stack">
+          <label><input type="radio" name="mode" value="demo" checked> 100</label>
+          <label><input type="radio" name="mode" value="real"> 100!!</label>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <label>את מי שלתיאל אוהב הכי הרבה </label>
+        <div class="stack">
+          <label><input type="checkbox" name="chk" value="logs" checked>גיא</label>
+          <label><input type="checkbox" name="chk" value="api">גיאצוק</label>
+          <label><input type="checkbox" name="chk" value="notify"> אותי תתן לי מאה בבקשה </label>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <label for="priority">כמה אתה אוהב את האתר?</label>
+        <select id="priority" name="priority">
+          <option value="low">מאוד</option>
+          <option value="med" selected>ממש מאוד </option>
+          <option value="high">וואו איזה אתר נהדר אתה הרמטכל הבא!!</option>
+        </select>
+      </div>
+
+      <div class="form-actions">
+        <button class="btn" type="submit">שלח</button>
+        <button class="btn" type="reset">נקה</button>
+      </div>
+    </form>
+  </div>
+</main>
+
+<footer class="container footer">© Student — צור קשר</footer>
+
+<!-- 🔹 שלב ראשון: אתחול Firebase + Anonymous Auth -->
+<script type="module">
+  import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+  import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyBvF4lno_CMn7ygtuXhdgICXS_wB8Q5rFc",
+    authDomain: "esp-project-a0d8e.firebaseapp.com",
+    databaseURL: "https://esp-project-a0d8e-default-rtdb.europe-west1.firebasedatabase.app",
+    projectId: "esp-project-a0d8e",
+    storageBucket: "esp-project-a0d8e.appspot.com"
+  };
+
+  const app  = getApps().length ? getApp() : initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+
+  // דגל שמסמן מתי יש התחברות מוכנה
+  window.authReady = false;
+
+  onAuthStateChanged(auth, (user) => {
+    window.authReady = !!user;
+  });
+
+  try {
+    await signInAnonymously(auth);
+    console.log('✅ Anonymous Auth success');
+  } catch (err) {
+    console.warn('Firebase Anonymous Auth failed:', err);
+  }
+</script>
+
+<!-- 🔹 שלב שני: שמירת הטופס בפיירבייס -->
+<script type="module">
+  import { saveContactMessage } from './js/firebaseClient.js';
+
+  const form = document.getElementById('contactForm');
+
+  form?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+
+    // ממתין עד 5 שניות שה-Auth יהיה מוכן
+    let tries = 0;
+    while (!window.authReady && tries++ < 50) {
+      await new Promise(r => setTimeout(r, 100));
+    }
+
+    const data = {
+      name:  form.name.value.trim(),
+      email: form.email.value.trim(),
+      short: form.short.value.trim(),
+      long:  form.long.value.trim(),
+      mode:  form.mode.value,
+      options: Array.from(form.querySelectorAll('input[type="checkbox"]:checked')).map(x=>x.value),
+      loveLevel: form.priority.value,
+      ua: navigator.userAgent,
+    };
+
+    try {
+      const key = await saveContactMessage(data);
+      console.log('Saved key:', key);
+      alert('נשמר בפיירבייס! תודה על המשוב 🙌');
+      form.reset();
+    } catch (err) {
+      console.error('Firebase save error:', err);
+      const msg = (err && (err.code || err.message)) ? `${err.code}\n${err.message}` : String(err);
+      alert(`שגיאה אמיתית מהשרת בעת שמירה לפיירבייס:\n${msg}`);
+    }
+  });
+</script>
+
+</body>
+</html>
+<!-- DEBUG: כתיבת ניסיון כדי לזהות את השגיאה האמיתית -->
+<script type="module">
+  import { setSiteStatus } from './js/firebaseClient.js';
+  try {
+    await setSiteStatus({ ping: Date.now() });
+    console.log('✅ Write to /siteStatus OK');
+  } catch (e) {
+    alert(`שגיאת Firebase בעת כתיבה ל-/siteStatus:\n${e.code || ''}\n${e.message || e}`);
+    console.error(e);
+  }
+</script>

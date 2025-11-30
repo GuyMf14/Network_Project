@@ -1,0 +1,209 @@
+/* ============================
+   משתני צבעים ונראות כללית
+   ============================ */
+:root{
+  --panel:#0f1620;                 /* צבע פנימי של כרטיסים (פאנלים) */
+  --muted:#9bb3c6;                 /* טקסט משני */
+  --text:#e6edf3;                  /* טקסט ראשי */
+  --accent:#4cc9f0;                /* צבע הדגשה/כפתורים */
+  --glass:rgba(255,255,255,0.03);  /* שכבת זכוכית דקה */
+  --radius:14px;                   /* רדיוס פינות אחיד */
+}
+
+*{ box-sizing:border-box; }
+
+html,body{
+  margin:0; height:100%;
+  font-family:"Segoe UI", Roboto, "Noto Sans Hebrew", Arial;
+  color:var(--text); direction:rtl;
+
+  /* רקע: תמונה + שכבת גראדיינט כהה לשיפור קונטרסט */
+  background:
+    linear-gradient(180deg, rgba(11,15,20,.88), rgba(7,16,26,.88)),
+    url("../img/Background.png") center / cover no-repeat fixed;
+}
+
+a{ color:var(--accent); }
+
+.container{ width:min(1100px,94%); margin:auto; padding:18px 0; }
+
+/* ===== כותרת עליונה (Header) ===== */
+header{
+  position:sticky; top:0; z-index:50;
+  backdrop-filter: blur(6px);
+  background:rgba(0,0,0,.4);
+  border-bottom:1px solid rgba(255,255,255,.06);
+}
+.nav{ display:flex; justify-content:space-between; align-items:center; gap:12px; }
+.brand{ display:flex; align-items:center; gap:10px; }
+.logo img{ width:34px; height:34px; display:block; border-radius:6px; }
+.brand-title{ font-weight:700; }
+.brand-subtitle{ font-size:.85rem; color:var(--muted); }
+
+.nav-links{ display:flex; gap:10px; align-items:center; }
+.nav-links a{
+  padding:8px 12px; border-radius:10px;
+  text-decoration:none; color:var(--text);
+}
+.nav-links a:hover{ background:var(--glass); }
+
+/* ===== פריסת גוף הדף ===== */
+.hero{ padding:48px 0; }
+.hero-grid{
+  display:grid; grid-template-columns:1fr 420px; gap:18px; align-items:start;
+}
+@media (max-width:900px){
+  .hero-grid{ grid-template-columns:1fr; }
+}
+
+/* ===== כרטיסי תוכן (פאנלים) ===== */
+.panel{
+  background:linear-gradient(180deg, var(--panel), #0a1116);
+  padding:16px; border-radius:var(--radius);
+  border:1px solid rgba(255,255,255,.06);
+  margin-bottom:18px;
+}
+.center{ text-align:center; }
+.tags{ display:flex; gap:8px; margin-top:12px; flex-wrap:wrap; }
+.tag{
+  background:rgba(255,255,255,.03);
+  padding:6px 10px; border-radius:999px; font-size:.9rem;
+}
+.note{ color:var(--muted); font-size:.95rem; }
+
+/* ===== גלריה (אם תשתמש/י בה בדפים אחרים) ===== */
+.gallery{
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px;
+}
+.gallery img{ width:100%; border-radius:10px; display:block; }
+
+/* ===== תמונת ARP (צילום מסך) ===== */
+.arp-shot img{
+  width:100%;
+  max-width:900px;          /* מונע חריגה מהרוחב */
+  display:block; margin:0 auto;
+  border-radius:12px;
+  border:1px solid rgba(255,255,255,.08);
+  background:#0f1620;
+  box-shadow:0 0 14px rgba(76,201,240,.20);
+}
+.arp-shot figcaption{ margin-top:6px; text-align:center; }
+
+/* ===== וידאו בתגית <video> =====
+   הערה: אם משתמשים בקובץ mp4 מקומי, הווידאו יתנגן ישירות.
+   אם אין קובץ — מוצג פוסטר וקישור גיבוי ליוטיוב ליד. */
+.video-wrap{ position:relative; border-radius:12px; overflow:hidden; }
+.demo-video{
+  width:100%; max-width:900px; height:auto; display:block; margin:0 auto;
+  border-radius:12px;
+  border:1px solid rgba(255,255,255,.08);
+  background:#000;
+  box-shadow:0 0 16px rgba(76,201,240,.25);
+}
+
+/* ===== כפתורים ===== */
+.btn{
+  display:inline-block; background:var(--accent); color:#041018;
+  padding:8px 12px; border:none; border-radius:8px; cursor:pointer;
+}
+
+/* ===== אנימציית "פולס" כללית (לא חובה) ===== */
+.pulse{ animation:pulse 2.6s infinite; }
+@keyframes pulse{
+  0%{ box-shadow:0 0 0 0 rgba(76,201,240,0.12) }
+  70%{ box-shadow:0 0 0 22px rgba(76,201,240,0) }
+  100%{ box-shadow:0 0 0 0 rgba(76,201,240,0) }
+}
+
+/* ===== פוטר ===== */
+.footer{
+  padding:20px 0; color:#9bb3c6; text-align:center;
+  margin-top:28px; border-top:1px solid rgba(255,255,255,.06);
+}
+
+/* ===== מעטפת לאנימציית ה-SVG (ימין) ===== */
+.anim-wrap{ width:100%; max-width:420px; margin-inline:auto; }
+.anim-wrap svg{ width:100%; height:auto; display:block; }
+/* === פריסה חדשה לטופס צור קשר ===
+   שתי עמודות (תווית + שדה), עם קיפול לעמודה אחת במסכים צרים */
+.contact-form .form-row{
+  display:grid;
+  grid-template-columns: 170px 1fr; /* רוחב עמודת התוויות */
+  gap:12px;
+  align-items:center;
+  margin-bottom:12px;
+}
+@media (max-width: 700px){
+  .contact-form .form-row{
+    grid-template-columns: 1fr;   /* במסך צר — טור אחד */
+    align-items:stretch;
+  }
+}
+
+/* תוויות: ימין נקי, בלי מינימום כפוי מהכללים הישנים */
+.contact-form label{
+  min-width:unset;
+  color:var(--muted);
+  font-size:.95rem;
+}
+
+/* שדות: תופסים רוחב מלא של העמודה השנייה */
+.contact-form input[type="text"],
+.contact-form textarea,
+.contact-form select{
+  width:100%;
+  padding:10px;
+  border-radius:8px;
+  background:transparent;
+  border:1px solid rgba(255,255,255,.12);
+  color:var(--text);
+}
+.contact-form textarea{ min-height:120px; resize:vertical; }
+
+/* קבוצה אופקית נוחה ל־radio/checkbox */
+.contact-form .stack{
+  display:flex; flex-wrap:wrap; gap:14px;
+}
+.contact-form .stack > label{
+  display:inline-flex; align-items:center; gap:6px;
+  margin:4px 0;
+}
+
+/* כפתורי שליחה/ניקוי מיושרים לימין */
+.contact-form .form-actions{
+  display:flex; gap:8px; justify-content:flex-start; margin-top:6px;
+  grid-column: 1 / -1; /* ישתרעו על כל רוחב הגריד */
+}
+
+
+/* עיצוב שדה הבחירה (select) */
+.contact-form select {
+  width: 100%;
+  padding: 10px;
+  border-radius: 8px;
+  background-color: transparent;
+  border: 1px solid rgba(255, 255, 255, .12);
+  color: var(--text);
+  appearance: none;
+  cursor: pointer;
+}
+
+/* צבע טקסט שחור בתוך רשימת האפשרויות (כשהיא פתוחה) */
+.contact-form select option {
+  color: #000;         /* שחור */
+  background-color: #fff; /* רקע לבן לקריאות טובה */
+}
+
+/* במצב חשוך כשהתפריט סגור – שומר על המראה הבהיר */
+.contact-form select:focus {
+  background-color: rgba(255,255,255,0.1);
+  outline: none;
+  border-color: var(--accent);
+}
+.table-scroll{overflow:auto; border:1px solid rgba(255,255,255,.08); border-radius:12px}
+.data-table{width:100%; border-collapse:collapse; min-width:720px}
+.data-table th,.data-table td{
+  padding:10px 12px; border-bottom:1px solid rgba(255,255,255,.06); text-align:right
+}
+.data-table thead th{background:rgba(255,255,255,.04); position:sticky; top:0}
+.data-table tr:hover{background:rgba(255,255,255,.03)}
