@@ -27,6 +27,10 @@
 #include "esp_netif.h"
 #include "wifi_connect.h"
 #include "firebase_client.h"
+#include "public_ip.h"
+
+
+
 
 
 #define MAC_LOOKUP_SERVER_ADDRESS "https://api.macaddress.io/v1?apiKey=put_your_api_key_here&search="
@@ -100,7 +104,7 @@ void read_arp_table(char * from_ip, int read_from, int read_to){
 
         ip4_addr_t *ipaddr_ret = NULL;
         struct eth_addr *eth_ret = NULL;
-        if (etharp_find_addr(NULL, &test_ip, &eth_ret, &ipaddr_ret) >= 0) {
+       if (etharp_find_addr(NULL, (ip4_addr_t*)&test_ip, &eth_ret, (const ip4_addr_t**)&ipaddr_ret) >= 0) {
             const char *ip_str = ipaddr_ntoa(&test_ip);
             ESP_LOGI(TAG, "Adding found IP: %s", ip_str);
 
@@ -155,7 +159,7 @@ void send_arp(char * from_ip){
         ipaddr_aton(test, &test_ip);
         
         // do arp request
-        int8_t arp_request_ret = etharp_request(netif_interface, &test_ip);
+       int8_t arp_request_ret = etharp_request(netif_interface, (ip4_addr_t*)&test_ip);
         //ESP_LOGI(TAG, "etharp_request result: %d", arp_request_ret);
         vTaskDelay( xDelay ); //sleep for 0.5 seconds
         counter++;
@@ -172,8 +176,14 @@ static void scanner_task(void *pvParameters){
     strcpy(interface_ip, ip4addr_ntoa(&netif_network_info.ip));
 
     ESP_LOGI(TAG, "Your IP: %s", ip4addr_ntoa(&netif_network_info.ip));
-    ESP_LOGI(TAG, "Your netmask: %s", ipaddr_ntoa(&netif_network_info.netmask));
-    ESP_LOGI(TAG, "Your Default Gateway: %s", ipaddr_ntoa(&netif_network_info.gw));
+   ESP_LOGI(TAG, "Your netmask: %s", ip4addr_ntoa(&netif_network_info.netmask));
+    ESP_LOGI(TAG, "Your Default Gateway: %s", ip4addr_ntoa(&netif_network_info.gw));
+       
+   
+  
+
+
+     fetch_and_print_public_ip();
 
     arp_table_json = cJSON_CreateObject(); //init arp_table json
     char from_ip[16];
@@ -198,6 +208,8 @@ void app_main()
 
     ESP_LOGI(TAG, "starting network scanner");
     wifi_init_sta(); //init for wifi
+   
+
     xTaskCreate(&scanner_task, "scanner_task", 25000, NULL, 5, NULL);
 
 }

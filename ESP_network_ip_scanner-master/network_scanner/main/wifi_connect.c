@@ -27,9 +27,9 @@
    the config you want - ie #define EXAMPLE_WIFI_SSID "mywifissid"
 */
 #define BLINK_GPIO 2
-#define EXAMPLE_ESP_WIFI_SSID      CONFIG_ESP_WIFI_SSID
-#define EXAMPLE_ESP_WIFI_PASS      CONFIG_ESP_WIFI_PASSWORD
-#define EXAMPLE_ESP_MAXIMUM_RETRY  CONFIG_ESP_MAXIMUM_RETRY
+#define EXAMPLE_ESP_WIFI_SSID      "Kinneret College"
+#define EXAMPLE_ESP_WIFI_PASS      ""
+#define EXAMPLE_ESP_MAXIMUM_RETRY  '50'
 
 //globals
 int led_status = 0;
