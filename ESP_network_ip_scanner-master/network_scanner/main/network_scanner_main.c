@@ -167,8 +167,7 @@ static void scanner_task(void *pvParameters)
     char *public_ip = NULL;
     char ip_prefix[16];
 
-    // המתנה לחיבור ראשוני
-    vTaskDelay(pdMS_TO_TICKS(5000));
+    // ... (קוד יצירת ip_prefix נשאר ללא שינוי, יש לשמור אותו מהבלוק הקודם) ...
 
     // קבלת כתובת ה-LAN הפנימית כדי לדעת איזה Range לסרוק
     tcpip_adapter_ip_info_t ip_info;
@@ -186,22 +185,28 @@ static void scanner_task(void *pvParameters)
     }
 
     ESP_LOGI(TAG, "Starting scan for network prefix: %s", ip_prefix);
+    vTaskDelay(pdMS_TO_TICKS(5000)); // המתנה קצרה
 
     while (1) {
         // --- 1. השגת הכתובת החיצונית ועדכון OLED/Firebase ---
         public_ip = (char *)fetch_public_ip();
 
         if (public_ip != NULL && strlen(public_ip) > 0) {
-            // עדכון המסך ב-IP הציבורי (באמצעות U8G2)
+            
+            // --- תצוגת OLED עם הפונט הבטוח (6x10) ---
             u8g2_ClearBuffer(&u8g2);
-            u8g2_SetFont(&u8g2, u8g2_font_6x10_tf);
-            u8g2_DrawStr(&u8g2, 0, 10, "Router Public IP:");
 
-            u8g2_SetFont(&u8g2, u8g2_font_helvB14_tr);
-            u8g2_DrawStr(&u8g2, 0, 35, public_ip);
+            // שורה 1: כותרת קטנה וברורה (X=5)
+            u8g2_SetFont(&u8g2, u8g2_font_6x10_tf); 
+            u8g2_DrawStr(&u8g2, 5, 15, "Routers public ip:"); // X=5, Y=15
 
+            // שורה 2: ה-IP (אותו פונט, X=5)
+            u8g2_DrawStr(&u8g2, 5, 35, public_ip); // X=5, Y=35
+            
+            // שורה 3: סטטוס הסריקה
             u8g2_SetFont(&u8g2, u8g2_font_5x7_tf);
-            u8g2_DrawStr(&u8g2, 0, 60, "Scanning internal network...");
+            u8g2_DrawStr(&u8g2, 5, 60, "Aviel Boss"); 
+            
             u8g2_SendBuffer(&u8g2);
 
             // שליחה לפיירבייס
