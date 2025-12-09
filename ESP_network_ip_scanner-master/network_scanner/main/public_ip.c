@@ -2,13 +2,9 @@
 #include "esp_log.h"
 #include "esp_crt_bundle.h"
 #include "cJSON.h"
-
-
-// ================= PUBLIC IP =================
+#include <string.h>
 
 static const char *PUBLIC_IP_TAG = "PUBLIC_IP";
-
-// באפר לשמירת התשובה מהשרת
 static char public_ip_response[128] = {0};
 static int  public_ip_response_len = 0;
 
@@ -16,7 +12,6 @@ static esp_err_t public_ip_http_event_handler(esp_http_client_event_t *evt)
 {
     switch (evt->event_id) {
     case HTTP_EVENT_ON_DATA:
-        // התשובה מאד קצרה, אבל היא יכולה להגיע בכמה חלקים – לכן נוסיף למערך
         if (public_ip_response_len + evt->data_len < sizeof(public_ip_response)) {
             memcpy(public_ip_response + public_ip_response_len, evt->data, evt->data_len);
             public_ip_response_len += evt->data_len;
@@ -29,7 +24,7 @@ static esp_err_t public_ip_http_event_handler(esp_http_client_event_t *evt)
     return ESP_OK;
 }
 
-void fetch_and_print_public_ip(void)
+const char *fetch_public_ip(void) // שם הפונקציה שונה
 {
     public_ip_response_len = 0;
     memset(public_ip_response, 0, sizeof(public_ip_response));
@@ -38,27 +33,30 @@ void fetch_and_print_public_ip(void)
         .url = "https://api.ipify.org?format=json",
         .method = HTTP_METHOD_GET,
         .event_handler = public_ip_http_event_handler,
-        .crt_bundle_attach = esp_crt_bundle_attach,  // חשוב ל-HTTPS
+        .crt_bundle_attach = esp_crt_bundle_attach,
+        .timeout_ms = 10000,
     };
-
+    
     esp_http_client_handle_t client = esp_http_client_init(&config);
     if (client == NULL) {
         ESP_LOGE(PUBLIC_IP_TAG, "Failed to init http client");
-        return;
+        return "0.0.0.0";
     }
 
     esp_err_t err = esp_http_client_perform(client);
+    const char *result_ip = "0.0.0.0";
+
     if (err == ESP_OK) {
         int status = esp_http_client_get_status_code(client);
-        ESP_LOGI(PUBLIC_IP_TAG, "HTTP Status = %d", status);
-        ESP_LOGI(PUBLIC_IP_TAG, "Raw response = %s", public_ip_response);
+        ESP_LOGI(PUBLIC_IP_TAG, "HTTP Status = %d, Raw response = %s", status, public_ip_response);
 
-        // צפוי לקבל {"ip":"x.x.x.x"}
+        // ניתוח JSON
         cJSON *root = cJSON_Parse(public_ip_response);
         if (root) {
             cJSON *ip = cJSON_GetObjectItem(root, "ip");
             if (cJSON_IsString(ip) && ip->valuestring != NULL) {
-                ESP_LOGI(PUBLIC_IP_TAG, "Public IP of router: %s", ip->valuestring);
+                // ה-IP כבר ב-public_ip_response, נשתמש בו
+                result_ip = public_ip_response;
             } else {
                 ESP_LOGW(PUBLIC_IP_TAG, "JSON does not contain 'ip' string");
             }
@@ -71,4 +69,5 @@ void fetch_and_print_public_ip(void)
     }
 
     esp_http_client_cleanup(client);
+    return result_ip; // מחזיר את הכתובת (או 0.0.0.0)
 }

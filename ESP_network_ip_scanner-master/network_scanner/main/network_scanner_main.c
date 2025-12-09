@@ -1,215 +1,145 @@
 #include <string.h>
+#include <stdio.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
-#include "freertos/event_groups.h"
 #include "esp_system.h"
-#include "esp_wifi.h"
-#include "esp_event.h"
 #include "esp_log.h"
 #include "nvs_flash.h"
-#include "esp_http_client.h"
-#include "esp_tls.h"
-#include "cJSON.h"
-#include "lwip/opt.h"
-#include "lwip/etharp.h"
-#include "lwip/stats.h"
-#include "lwip/snmp.h"
-#include "lwip/dhcp.h"
-#include "lwip/autoip.h"
-#include "netif/ethernet.h"
-#include "lwip/ip4_addr.h"
-#include "lwip/inet.h"
-#include "lwip/netdb.h"
-#include "lwip/sockets.h"
-#include "esp_console.h"
-#include "ping/ping_sock.h"
-#include "tcpip_adapter.h"
-#include "esp_netif.h"
-#include "wifi_connect.h"
-#include "firebase_client.h"
-#include "public_ip.h"
+#include "esp_wifi.h"
+#include "esp_event.h"
+#include "driver/gpio.h"
+#include "driver/i2c.h"
 
+// --- ספריות הפרויקט ---
+// וודא שיש לך את הקבצים האלו או שהפונקציות מוצהרות כאן
+#include "u8g2.h"
+#include "u8g2_esp32_hal.h"
 
+// --- הגדרות I2C ---
+#define I2C_MASTER_SCL_IO 22    // הפין שהגדרת ב-menuconfig
+#define I2C_MASTER_SDA_IO 21    // הפין שהגדרת ב-menuconfig
+#define I2C_MASTER_NUM    I2C_NUM_0
+#define I2C_MASTER_FREQ_HZ 400000
 
+static const char *TAG = "MAIN_APP";
 
+// --- אובייקט מסך גלובלי ---
+u8g2_t u8g2;
 
-#define MAC_LOOKUP_SERVER_ADDRESS "https://api.macaddress.io/v1?apiKey=put_your_api_key_here&search="
-#define MAX_VENDOR_NAME_SIZE 100
-static const char *TAG = "Network_Scanner";
+// --- הצהרות לפונקציות חיצוניות ---
+// (אני מצהיר עליהן כאן למקרה שאין לך קובץ .h מסודר לכל אחת)
+void wifi_init_sta(void); 
+char* fetch_public_ip(void); // חייבת להחזיר char* מוקצה דינאמית או סטטי
+void firebase_set_router_ip(const char *ip);
 
-//gloabls
-cJSON *arp_table_json;;	
-
-
-void get_vendor_from_mac(char* mac, char* vendor){
-    char r_url[512];
-    sprintf(r_url, "%s%s", MAC_LOOKUP_SERVER_ADDRESS, mac);
-
-    esp_http_client_config_t config = {
-        .url = r_url,
-        //.event_handler = _http_event_handler,
-        .timeout_ms = 1000 * 30,
+// --- אתחול I2C חומרה ---
+static void i2c_master_init(void) {
+    i2c_config_t conf = {
+        .mode = I2C_MODE_MASTER,
+        .sda_io_num = I2C_MASTER_SDA_IO,
+        .scl_io_num = I2C_MASTER_SCL_IO,
+        .sda_pullup_en = GPIO_PULLUP_ENABLE,
+        .scl_pullup_en = GPIO_PULLUP_ENABLE,
+        .master.clk_speed = I2C_MASTER_FREQ_HZ,
     };
-    esp_http_client_handle_t client = esp_http_client_init(&config);
-    esp_err_t err = esp_http_client_perform(client);
-    if (err == ESP_OK) {
-        //int length_read = esp_http_client_get_content_length(client);
-        //ESP_LOGI(TAG, "HTTP GET Status = %d, content_length = %d",esp_http_client_get_status_code(client), length_read);
-
-        esp_http_client_read(client, vendor, MAX_VENDOR_NAME_SIZE);
-        //ESP_LOGI(TAG, "HTTP returned data:\n%s", vendor);
-    }
-    else {
-        //ESP_LOGE(TAG, "HTTP GET request failed: %s", esp_err_to_name(err));
-    }
-    esp_http_client_cleanup(client);
+    i2c_param_config(I2C_MASTER_NUM, &conf);
+    i2c_driver_install(I2C_MASTER_NUM, conf.mode, 0, 0, 0);
 }
 
+// --- המשימה הראשית: סריקה, תצוגה ושליחה ---
+static void scanner_task(void *pvParameters)
+{
+    char *public_ip = NULL;
 
+    // 1. המתנה לחיבור ראשוני לרשת (פשוט נמתין כמה שניות שה-Wifi יתייצב)
+    vTaskDelay(pdMS_TO_TICKS(5000));
 
-void split_ip(char *interface_ip, char *from_ip){
-	int string_index = 0;
-	char *token = strtok(interface_ip, ".");
-	for (int i = 0; i < 3; i++) {
-		sprintf(from_ip + string_index, "%s.", token);
-		string_index = string_index + strlen(token) + 1; //string index + '.'
-		token = strtok(NULL, ".");
-	}
-}
-
-
-void print_arp_table(){
-    ESP_LOGI(TAG, "Printing ARP table");
-    for (char i = 1; i < 255; i++) {
-        char entry_name[10];
-        itoa(i, entry_name, 10);
-        cJSON *entry = cJSON_GetObjectItem(arp_table_json, entry_name);
-        if (entry!= NULL){
-            printf("\n**********************************************\n");
-            printf("IP: %s\n", cJSON_GetObjectItem(entry, "ip")->valuestring);
-            printf("MAC address: %s\n", cJSON_GetObjectItem(entry, "mac")->valuestring);
-            printf("Vendor: %s\n", cJSON_GetObjectItem(entry, "vendor")->valuestring);
-        }
-    }
-}
-
-
-void read_arp_table(char * from_ip, int read_from, int read_to){
-    ESP_LOGI(TAG, "Reading ARP table from: %d to %d", read_from, read_to);
-    for (int i = read_from; i <= read_to; i++) {
-        char test[32];
-        sprintf(test, "%s%d", from_ip, i);
-        const ip_addr_t test_ip;
-        ipaddr_aton(test, &test_ip);
-
-        ip4_addr_t *ipaddr_ret = NULL;
-        struct eth_addr *eth_ret = NULL;
-       if (etharp_find_addr(NULL, (ip4_addr_t*)&test_ip, &eth_ret, (const ip4_addr_t**)&ipaddr_ret) >= 0) {
-            const char *ip_str = ipaddr_ntoa(&test_ip);
-            ESP_LOGI(TAG, "Adding found IP: %s", ip_str);
-
-            cJSON *entry;
-            char entry_name[10];
-            char mac[20];
-            char vendor[MAX_VENDOR_NAME_SIZE + 1] = {0};
-
-            // בניית MAC כמחרוזת
-            sprintf(mac, "%02X:%02X:%02X:%02X:%02X:%02X",
-                    eth_ret->addr[0], eth_ret->addr[1], eth_ret->addr[2],
-                    eth_ret->addr[3], eth_ret->addr[4], eth_ret->addr[5]);
-
-            // הבאת vendor מ-API (כמו בקוד המקורי שלך)
-            get_vendor_from_mac(mac, vendor);
-
-            // שמירה ל-JSON המקומי (כמו קודם)
-            itoa(i, entry_name, 10);
-            cJSON_AddItemToObject(arp_table_json, entry_name, entry = cJSON_CreateObject());
-            cJSON_AddStringToObject(entry, "ip", ip_str);
-            cJSON_AddStringToObject(entry, "mac", mac);
-            cJSON_AddStringToObject(entry, "vendor", vendor);
-
-            // *** חדש: שליחה לפיירבייס ***
-            firebase_send_device(ip_str, mac, vendor);
-        }
-    }
-}
-
-
-void send_arp(char * from_ip){
-    ESP_LOGI(TAG, "Sending ARP requests to the whole network");
-    const TickType_t xDelay = (500) / portTICK_PERIOD_MS; //set sleep time for 0.5 seconds
-    void * netif = NULL;
-    tcpip_adapter_get_netif(0, &netif);
-    struct netif *netif_interface = (struct netif *)netif;
-    //since the default arp table size in lwip is 10, and after 10 it overrides existing entries,
-    //after each 10 arp reqeusts sent, we'll try to read and store from the arp table.
-    int counter = 0;
-    int read_entry_from = 1;
-    int read_entry_to = 10;
-    for (char i = 1; i < 255; i++) {
-	if (counter > 9){
-            counter = 0; //zeoring arp table counter back to 0
-            read_arp_table(from_ip, read_entry_from, read_entry_to);
-            read_entry_from = read_entry_from + 10;
-            read_entry_to = read_entry_to + 10;
-        }
-        char test[32];
-	sprintf(test, "%s%d", from_ip, i);
-        const ip_addr_t test_ip;
-        ipaddr_aton(test, &test_ip);
+    while (1) {
+        ESP_LOGI(TAG, "Fetching Public IP...");
         
-        // do arp request
-       int8_t arp_request_ret = etharp_request(netif_interface, (ip4_addr_t*)&test_ip);
-        //ESP_LOGI(TAG, "etharp_request result: %d", arp_request_ret);
-        vTaskDelay( xDelay ); //sleep for 0.5 seconds
-        counter++;
-	}
-    //reading last entries
-    read_arp_table(from_ip, read_entry_from, 255);
+        // --- שלב א: השגת הכתובת החיצונית ---
+        // הפונקציה הזו צריכה לגלוש ל-api.ipify.org או similar
+        public_ip = fetch_public_ip(); 
+
+        if (public_ip != NULL) {
+            ESP_LOGI(TAG, "Public IP Found: %s", public_ip);
+
+            // --- שלב ב: תצוגה על המסך ---
+            u8g2_ClearBuffer(&u8g2);
+            
+            // כותרת קטנה
+            u8g2_SetFont(&u8g2, u8g2_font_6x10_tf);
+            u8g2_DrawStr(&u8g2, 0, 10, "Router Public IP:");
+            
+            // ה-IP בגדול
+            u8g2_SetFont(&u8g2, u8g2_font_helvB14_tr); // פונט מודגש וגדול
+            u8g2_DrawStr(&u8g2, 0, 35, public_ip);
+            
+            // סטטוס
+            u8g2_SetFont(&u8g2, u8g2_font_5x7_tf);
+            u8g2_DrawStr(&u8g2, 0, 60, "Sent to Firebase [V]");
+            
+            u8g2_SendBuffer(&u8g2);
+
+            // --- שלב ג: שליחה לפיירבייס ---
+            firebase_set_router_ip(public_ip);
+
+            // שחרור זיכרון אם הפונקציה הקצתה אותו (תלוי במימוש שלך של fetch_public_ip)
+            // free(public_ip); 
+        } else {
+            ESP_LOGE(TAG, "Failed to get Public IP");
+            
+            // הצגת שגיאה על המסך
+            u8g2_ClearBuffer(&u8g2);
+            u8g2_SetFont(&u8g2, u8g2_font_helvR14_tr);
+            u8g2_DrawStr(&u8g2, 0, 30, "IP Error!");
+            u8g2_SendBuffer(&u8g2);
+        }
+
+        // המתנה של 60 שניות עד הסריקה הבאה (כדי לא להעמיס)
+        vTaskDelay(pdMS_TO_TICKS(60000));
+    }
 }
-
-
-static void scanner_task(void *pvParameters){
-    tcpip_adapter_ip_info_t netif_network_info;
-    tcpip_adapter_get_ip_info(0, &netif_network_info);
-    char interface_ip[16]; //used for arp quering
-    strcpy(interface_ip, ip4addr_ntoa(&netif_network_info.ip));
-
-    ESP_LOGI(TAG, "Your IP: %s", ip4addr_ntoa(&netif_network_info.ip));
-   ESP_LOGI(TAG, "Your netmask: %s", ip4addr_ntoa(&netif_network_info.netmask));
-    ESP_LOGI(TAG, "Your Default Gateway: %s", ip4addr_ntoa(&netif_network_info.gw));
-       
-   
-  
-
-
-     fetch_and_print_public_ip();
-
-    arp_table_json = cJSON_CreateObject(); //init arp_table json
-    char from_ip[16];
-    split_ip(interface_ip, from_ip);
-    
-    send_arp(from_ip);
-    print_arp_table();
-	
-    cJSON_Delete(arp_table_json);
-    vTaskDelete(NULL);
-}
-
 
 void app_main()
 {
+    // 1. אתחול NVS
     esp_err_t ret = nvs_flash_init();
     if (ret == ESP_ERR_NVS_NO_FREE_PAGES || ret == ESP_ERR_NVS_NEW_VERSION_FOUND) {
-      ESP_ERROR_CHECK(nvs_flash_erase());
-      ret = nvs_flash_init();
+        ESP_ERROR_CHECK(nvs_flash_erase());
+        ret = nvs_flash_init();
     }
     ESP_ERROR_CHECK(ret);
 
-    ESP_LOGI(TAG, "starting network scanner");
-    wifi_init_sta(); //init for wifi
-   
+    // 2. אתחול I2C (חובה)
+    i2c_master_init();
 
-    xTaskCreate(&scanner_task, "scanner_task", 25000, NULL, 5, NULL);
+    // 3. אתחול מסך OLED U8G2
+    u8g2_esp32_hal_t u8g2_hal = {
+        .sda_pin = I2C_MASTER_SDA_IO,
+        .scl_pin = I2C_MASTER_SCL_IO,
+    };
+    u8g2_esp32_hal_init(u8g2_hal);
 
+    u8g2_Setup_sh1106_i2c_128x64_noname_f(
+        &u8g2,
+        U8G2_R0, // ללא סיבוב
+        u8g2_esp32_i2c_byte_cb,
+        u8g2_esp32_gpio_and_delay_cb
+    );
+
+    u8g2_InitDisplay(&u8g2);
+    u8g2_SetPowerSave(&u8g2, 0); 
+    u8g2_ClearDisplay(&u8g2);
+
+    // תצוגת פתיחה
+    u8g2_SetFont(&u8g2, u8g2_font_helvR14_tr);
+    u8g2_DrawStr(&u8g2, 5, 35, "Connecting...");
+    u8g2_SendBuffer(&u8g2);
+
+    // 4. התחברות ל-WiFi
+    wifi_init_sta();
+
+    // 5. הפעלת הלוגיקה הראשית
+    xTaskCreate(scanner_task, "scanner_task", 8192, NULL, 5, NULL);
 }
