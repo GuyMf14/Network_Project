@@ -1,0 +1,289 @@
+/* ============================
+   style.css - קובץ עיצוב ראשי
+   WaveLock / ESP32 Network Tools
+   ============================ */
+
+/* משתנים גלובליים */
+:root {
+  --panel: #0f1620;                 /* צבע פנימי של כרטיסים (פאנלים) */
+  --muted: #9bb3c6;                 /* טקסט משני */
+  --text: #e6edf3;                  /* טקסט ראשי */
+  --accent: #4cc9f0;                /* צבע הדגשה (טורקיז) */
+  --accent-purple: #7209b7;         /* סגול לסריקה מתקדמת */
+  --glass: rgba(255,255,255,0.03);  /* שכבת זכוכית דקה */
+  --radius: 14px;                   /* רדיוס פינות אחיד */
+  --bg-dark: #0b0f14;               /* רקע כללי כהה */
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  font-family: "Segoe UI", Roboto, "Noto Sans Hebrew", Arial, sans-serif;
+  color: var(--text);
+  direction: rtl;
+
+  /* רקע: גראדיינט כהה על גבי תמונה */
+  background:
+    linear-gradient(180deg, rgba(11,15,20,.92), rgba(7,16,26,.92)),
+    url("../img/Background.png") center / cover no-repeat fixed;
+}
+
+a { color: var(--accent); text-decoration: none; transition: 0.2s; }
+a:hover { opacity: 0.8; }
+
+/* מיכל ראשי */
+.container { width: min(1100px, 94%); margin: auto; padding: 0; }
+
+/* ===== Header & Navigation ===== */
+header {
+  position: sticky; top: 0; z-index: 100;
+  backdrop-filter: blur(8px);
+  background: rgba(11, 15, 20, 0.85);
+  border-bottom: 1px solid rgba(255,255,255,.08);
+}
+
+.nav {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 12px 0;
+}
+
+.brand { display: flex; align-items: center; gap: 12px; }
+
+.logo img {
+  width: 48px; height: 48px;
+  display: block;
+  border-radius: 8px;
+  object-fit: contain;
+}
+
+.brand-title { font-weight: 700; font-size: 1.15rem; line-height: 1.2; }
+.brand-subtitle { font-size: 0.85rem; color: var(--muted); line-height: 1.2; }
+
+.nav-links { display: flex; gap: 6px; align-items: center; }
+
+.nav-links a {
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-weight: 500;
+  color: var(--text);
+  border: 1px solid transparent;
+}
+
+.nav-links a:hover { background: var(--glass); }
+.nav-links a.active {
+  background: rgba(76, 201, 240, 0.15);
+  color: var(--accent);
+  border-color: rgba(76, 201, 240, 0.2);
+}
+
+/* ===== Main Layout ===== */
+main { padding: 24px 0; }
+
+.hero-grid {
+  display: grid;
+  grid-template-columns: 1fr 420px;
+  gap: 24px;
+  align-items: start;
+}
+
+/* פאנל (כרטיס) */
+.panel {
+  background: var(--panel);
+  padding: 24px;
+  border-radius: var(--radius);
+  border: 1px solid rgba(255,255,255,.08);
+  margin-bottom: 24px;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.25);
+}
+
+h1, h2, h3 { margin-top: 0; color: #fff; }
+h1 { font-size: 1.8rem; margin-bottom: 0.5em; }
+h2 { font-size: 1.4rem; border-bottom: 1px solid var(--glass); padding-bottom: 8px; margin-bottom: 16px; }
+
+.note {
+  color: var(--muted);
+  font-size: 0.95rem;
+  background: rgba(0,0,0,0.2);
+  padding: 12px;
+  border-radius: 8px;
+  margin: 12px 0;
+  border-right: 3px solid var(--accent);
+}
+
+/* תגיות */
+.tags { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.tag {
+  background: rgba(255,255,255,.06);
+  padding: 5px 12px; border-radius: 99px; font-size: 0.85rem;
+  border: 1px solid rgba(255,255,255,.05);
+}
+
+/* ===== Forms ===== */
+.contact-form .form-row { margin-bottom: 16px; }
+.contact-form label { display: block; margin-bottom: 6px; color: var(--muted); font-size: 0.9rem; }
+.contact-form input[type="text"],
+.contact-form input[type="email"],
+.contact-form textarea,
+.contact-form select {
+  width: 100%; padding: 12px; border-radius: 8px;
+  background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,.15);
+  color: var(--text); font-family: inherit; font-size: 1rem;
+}
+.contact-form input:focus, .contact-form textarea:focus, .contact-form select:focus {
+  outline: none; border-color: var(--accent); background: rgba(0,0,0,0.4);
+}
+.contact-form textarea { min-height: 120px; resize: vertical; }
+
+.stack { display: flex; flex-wrap: wrap; gap: 16px; padding: 8px 0; }
+.stack label { margin: 0; display: flex; align-items: center; gap: 6px; cursor: pointer; color: var(--text); }
+
+.form-actions { margin-top: 24px; display: flex; gap: 12px; }
+
+/* כפתורים */
+.btn {
+  display: inline-block;
+  background: var(--accent);
+  color: #041018;
+  padding: 10px 20px;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 1rem;
+  transition: transform 0.1s, background 0.2s;
+}
+.btn:hover { background: #71dbfd; }
+.btn:active { transform: scale(0.98); }
+.btn-danger { background: #e55353; color: white; }
+.btn-danger:hover { background: #ff6b6b; }
+
+/* ===== Tables ===== */
+.table-scroll { overflow-x: auto; border: 1px solid rgba(255,255,255,.08); border-radius: 12px; }
+.data-table { width: 100%; border-collapse: collapse; min-width: 600px; }
+.data-table th, .data-table td {
+  padding: 12px 16px;
+  border-bottom: 1px solid rgba(255,255,255,.06);
+  text-align: right;
+}
+.data-table th { background: rgba(255,255,255,.04); color: var(--accent); font-weight: 600; }
+.data-table tr:hover { background: rgba(255,255,255,.03); }
+
+/* ===== Advanced Scan & Modal UI (חדש) ===== */
+.loader {
+  border: 4px solid rgba(76, 201, 240, 0.1);
+  border-top: 4px solid var(--accent);
+  border-radius: 50%; width: 45px; height: 45px;
+  animation: spin 1s linear infinite;
+  display: inline-block; margin-bottom: 15px;
+}
+@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+.progress-container {
+  width: 100%; background: rgba(255,255,255,0.05);
+  border-radius: 10px; height: 12px; margin: 15px 0; overflow: hidden;
+  border: 1px solid rgba(255,255,255,0.1);
+}
+.progress-bar {
+  width: 0%; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-purple));
+  transition: width 0.4s ease;
+}
+
+.status-badge { padding: 3px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: bold; }
+.status-open { background: rgba(74, 222, 128, 0.2); color: #4ade80; }
+.status-closed { background: rgba(248, 113, 113, 0.2); color: #f87171; }
+.banner-text { font-family: monospace; color: var(--accent); font-size: 0.85rem; word-break: break-all; }
+
+/* ===== Media & Images ===== */
+.gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; }
+.gallery img { width: 100%; border-radius: 10px; display: block; transition: transform 0.3s; }
+.gallery img:hover { transform: scale(1.02); }
+
+.arp-shot img, .demo-video {
+  width: 100%; max-width: 100%; height: auto;
+  border-radius: 12px; border: 1px solid rgba(255,255,255,.1);
+}
+
+.anim-wrap { width: 100%; max-width: 400px; margin: 0 auto; }
+
+/* ===== Footer ===== */
+.footer {
+  text-align: center; padding: 30px 0;
+  color: var(--muted); border-top: 1px solid rgba(255,255,255,.06);
+  margin-top: 40px;
+}
+
+/* =========================================
+   RESPONSIVE DESIGN (התאמה לניידים)
+   ========================================= */
+@media (max-width: 900px) {
+  .hero-grid { grid-template-columns: 1fr; }
+  .anim-wrap { max-width: 300px; }
+}
+
+@media (max-width: 768px) {
+  header .nav { flex-direction: column; align-items: flex-start; gap: 16px; padding: 16px; }
+  .nav-links { flex-direction: column; width: 100%; align-items: stretch; gap: 8px; }
+  .nav-links a { text-align: center; background: rgba(255,255,255,0.03); }
+
+  .data-table thead { display: none; } 
+  .data-table tr { 
+    display: block; border: 1px solid rgba(255,255,255,0.1); 
+    border-radius: 8px; margin-bottom: 12px; padding: 8px; background: rgba(0,0,0,0.2);
+  }
+  .data-table td { 
+    display: flex; justify-content: space-between; padding: 8px 4px; 
+    border-bottom: 1px solid rgba(255,255,255,0.05); text-align: left; 
+  }
+  .data-table td:last-child { border-bottom: none; }
+  .data-table td::before {
+    content: attr(data-label); font-weight: bold; color: var(--muted);
+    margin-left: 10px; text-align: right;
+  }
+}
+
+/* =========================================
+   אנימציות Sniffer
+   ========================================= */
+.pulse { animation: pulseAnim 2s infinite; }
+@keyframes pulseAnim {
+  0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; }
+}
+
+.led-blink { animation: blink 0.5s infinite alternate; }
+@keyframes blink {
+  from { opacity: 0.3; fill: #005577; }
+  to { opacity: 1; fill: #00ffff; box-shadow: 0 0 10px #0ff; }
+}
+/* אנימציות SVG עבור הסניפר */
+.led-blink {
+    animation: led-flash 0.8s infinite alternate;
+}
+
+@keyframes led-flash {
+    from { fill: #004466; opacity: 0.5; }
+    to { fill: #00ffff; opacity: 1; filter: drop-shadow(0 0 5px #0ff); }
+}
+
+.wave-anim {
+    animation: wave-expand 2s infinite ease-out;
+    opacity: 0;
+}
+
+.delay-1 { animation-delay: 1s; }
+
+@keyframes wave-expand {
+    0% { r: 10; opacity: 1; stroke-width: 3; }
+    100% { r: 80; opacity: 0; stroke-width: 1; }
+}
+
+.bolt-anim {
+    animation: bolt-flicker 0.2s infinite;
+}
+
+@keyframes bolt-flicker {
+    0% { opacity: 1; transform: translateY(0); }
+    50% { opacity: 0.2; transform: translateY(-2px); }
+    100% { opacity: 1; transform: translateY(0); }
+}

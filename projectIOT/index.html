@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ESP32 Network Tools — דמו סריקת רשת</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <style>
+    /* CSS למודאלים (חלונות קופצים) ולכרטיסיות */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.85);
+      display: none; align-items: center; justify-content: center; z-index: 1000;
+      backdrop-filter: blur(5px);
+    }
+    .modal {
+      width: min(600px, 95%); background: #222; 
+      border: 1px solid rgba(76, 201, 240, 0.3);
+      border-radius: 8px; padding: 24px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.7);
+      color: #fff; text-align: right;
+    }
+    .modal h3 { margin-top: 0; color: #4cc9f0; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px; }
+    
+    .loader {
+      border: 4px solid rgba(255,255,255,0.1); border-top: 4px solid #4cc9f0;
+      border-radius: 50%; width: 40px; height: 40px;
+      animation: spin 1s linear infinite; margin: 20px auto;
+    }
+    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    
+    .hidden { display: none !important; }
+    
+    .results-table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    .results-table th, .results-table td { padding: 8px; border-bottom: 1px solid #444; text-align: right; color: #ddd; }
+    .status-open { color: #2ecc71; font-weight: bold; }
+    .status-closed { color: #e74c3c; }
+    .banner-text { font-family: monospace; color: #f1c40f; font-size: 0.85rem; }
+
+    /* עיצוב הכרטיס */
+    .device-card {
+        background: rgba(255,255,255,0.05);
+        border: 1px solid rgba(255,255,255,0.1);
+        border-radius: 8px;
+        padding: 15px;
+        margin-bottom: 15px;
+        transition: transform 0.2s;
+        border-right: 3px solid #4cc9f0;
+    }
+    .device-card:hover { transform: translateY(-2px); border-color: #4cc9f0; background: rgba(255,255,255,0.08); }
+    
+    .scan-btn { background: #4cc9f0; color: #000; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; font-weight: bold; width: 100%; }
+    .scan-btn:hover { background: #3db8dd; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="container nav">
+      <div class="brand">
+        <a class="logo" href="index.html" aria-label="בית">
+          <img src="img/Logo.png" alt="לוגו האתר" />
+        </a>
+        <div>
+          <div class="brand-title">ESP32 Network Tools</div>
+          <div class="brand-subtitle">דמו — סריקת IP ברשת מקומית</div>
+        </div>
+      </div>
+
+      <nav id="navLinks" class="nav-links" aria-label="ניווט">
+        <a href="index.html" class="active">בית</a>
+        <a href="about.html">אודות</a>
+        <a href="gallery.html">גלריה</a>
+        <a href="contact.html">צור קשר</a>
+        <a href="admin.html">מנהל</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container hero">
+    <div class="hero-grid">
+      
+      <section>
+        <article class="panel">
+          <h1>מכשירים ברשת</h1>
+          <h3 style="margin-bottom:10px; color:#aaa;">IP הראוטר: <span id="routerIp" style="color:#4cc9f0;">Loading...</span></h3>
+          <p class="note">
+            האתר מדגים את הממשק של פרויקט <strong>WaveLock</strong>: סריקת ARP לאיתור מכשירים וביצוע סריקת פורטים (Nmap) בזמן אמת.
+          </p>
+
+          <div id="devicesList" style="margin-top: 20px;">
+            <div style="text-align:center; padding:20px; color: #888;">
+                <div class="loader"></div>
+                <p>ממתין לנתונים מ-ESP32...</p>
+            </div>
+          </div>
+        </article>
+
+        <article class="panel">
+          <h2>וידאו הדגמה</h2>
+          <div class="video-wrap">
+            <video class="demo-video" poster="img/NetworkWaves.png" controls preload="metadata" playsinline>
+              <source src="img/Build%20Your%20Own%20Wi-Fi%20Hacking%20Tool%20(ESP32%20Marauder).mp4" type="video/mp4">
+            </video>
+          </div>
+        </article>
+        
+        <article class="panel">
+          <h2>צילום מסך מהפיתוח</h2>
+          <figure class="arp-shot">
+            <img src="img/FoundDevices.JPG" alt="צילום מסך: פלט ARP" />
+            <figcaption style="color:var(--muted); font-size:0.85rem; text-align:center; margin-top:8px;">
+              פלט אמת מה-ESP32 כפי שמוצג בטרמינל
+            </figcaption>
+          </figure>
+        </article>
+      </section>
+
+      <aside>
+        <article class="panel center">
+          <h3 style="margin-top:0">Network Sniffer Active</h3>
+          <div class="anim-wrap">
+            <svg viewBox="0 0 400 400" role="img" aria-label="אנימציית סניפר">
+              <defs>
+                <linearGradient id="rodGradient" x1="0" x2="1" y1="0" y2="0">
+                  <stop offset="0%" stop-color="#888" />
+                  <stop offset="50%" stop-color="#eee" />
+                  <stop offset="100%" stop-color="#666" />
+                </linearGradient>
+                <filter id="blueGlow" x="-50%" y="-50%" width="200%" height="200%">
+                  <feGaussianBlur stdDeviation="4" result="blur" />
+                  <feMerge>
+                    <feMergeNode in="blur" />
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                </filter>
+              </defs>
+              <g transform="translate(200, 380)">
+                <ellipse cx="0" cy="0" rx="30" ry="10" fill="#444" />
+                <rect x="-10" y="-180" width="20" height="180" rx="5" fill="url(#rodGradient)" />
+                <circle cx="0" cy="-180" r="12" fill="url(#rodGradient)" />
+                <circle cx="0" cy="-180" r="4" fill="#0ff" class="led-blink" filter="url(#blueGlow)" />
+              </g>
+              <g transform="translate(200, 200)" filter="url(#blueGlow)">
+                <path class="net-bolt s1" d="M -40 -20 L -30 -35 L -50 -45 L -20 -70" fill="none" stroke="#4cc9f0" stroke-width="3" stroke-linecap="round" />
+                <path class="net-bolt s1 right" d="M 40 -20 L 30 -35 L 50 -45 L 20 -70" fill="none" stroke="#4cc9f0" stroke-width="3" stroke-linecap="round" />
+                <path class="net-bolt s2" d="M -70 -10 L -60 -40 L -90 -60 L -50 -100" fill="none" stroke="#4cc9f0" stroke-width="3" stroke-linecap="round" />
+                <path class="net-bolt s2 right" d="M 70 -10 L 60 -40 L 90 -60 L 50 -100" fill="none" stroke="#4cc9f0" stroke-width="3" stroke-linecap="round" />
+              </g>
+            </svg>
+          </div>
+          <p class="note">סריקה פעילה...</p>
+          <div style="margin-top: 20px;">
+            <button id="clearDevicesBtn" class="scan-btn" style="background: #ff4d4d; color: white;">⚠️ איפוס מלא (Clean DB)</button>
+          </div>
+        </article>
+      </aside>
+
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="container">© WaveLock Project — ESP32 Network Intelligence</div>
+  </footer>
+
+  <div class="modal-backdrop" id="advancedScanModal">
+    <div class="modal">
+      <h3 id="advModalTitle">סריקת Nmap מתקדמת</h3>
+      
+      <div id="scanLoading" style="text-align: center; padding: 30px;">
+        <div class="loader"></div>
+        <p>שולח פקודה ל-ESP32... נא להמתין.</p>
+      </div>
+
+      <div id="scanResults" class="hidden">
+        <table class="results-table">
+          <thead>
+            <tr><th>Port</th><th>Status</th><th>Service</th></tr>
+          </thead>
+          <tbody id="advScanBody"></tbody>
+        </table>
+      </div>
+
+      <div style="margin-top:20px; text-align:left;">
+        <button class="scan-btn" id="closeAdvModal" style="background:#555">סגור</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

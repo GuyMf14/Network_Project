@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>צור קשר — ESP32 Network Tools</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header>
+  <div class="container nav">
+    <div class="brand">
+      <a class="logo" href="index.html"><img src="img/Logo.png" alt="לוגו האתר"/></a>
+      <div>
+        <div class="brand-title">ESP32 Network Tools</div>
+        <div class="brand-subtitle">צור קשר</div>
+      </div>
+    </div>
+    <nav id="navLinks" class="nav-links" aria-label="ניווט">
+      <a href="index.html">בית</a>
+      <a href="about.html">אודות</a>
+      <a href="gallery.html">גלריה</a>
+      <a href="contact.html" class="active">צור קשר</a>
+       <a href="admin.html">מנהל</a>
+    </nav>
+  </div>
+</header>
+
+<main class="container">
+  <div class="panel">
+    <h1>צור קשר — שלח/י משוב על הפרויקט</h1>
+    
+    <form id="contactForm" class="contact-form" novalidate>
+      <div class="form-row">
+        <label for="name">שם מלא</label>
+        <input id="name" name="name" type="text" placeholder="שמך..." required>
+      </div>
+
+      <div class="form-row">
+        <label for="email">דוא&quot;ל</label>
+        <input id="email" name="email" type="email" placeholder="email@example.com">
+      </div>
+
+      <div class="form-row">
+        <label for="short">נושא בקצרה</label>
+        <input id="short" name="short" type="text" placeholder="למשל: שאלה על ה-Sniffer">
+      </div>
+
+      <div class="form-row">
+        <label for="long">תוכן ההודעה</label>
+        <textarea id="long" name="long" placeholder="פירוט..."></textarea>
+      </div>
+
+      <div class="form-row">
+        <label for="priority">דירוג האתר</label>
+        <select id="priority" name="priority">
+          <option value="high" selected>מעולה (100)</option>
+          <option value="med">טוב מאוד</option>
+          <option value="low">נחמד</option>
+        </select>
+      </div>
+
+      <div class="form-actions">
+        <button class="btn" type="submit">שלח הודעה</button>
+        <button class="btn btn-danger" type="reset" style="background:#555">נקה טופס</button>
+      </div>
+    </form>
+  </div>
+</main>
+
+<footer class="footer">
+  <div class="container">© Student — צור קשר</div>
+</footer>
+
+<script type="module">
+  import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+  import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+  import { saveContactMessage } from './js/firebaseClient.js';
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyBvF4lno_CMn7ygtuXhdgICXS_wB8Q5rFc",
+    authDomain: "esp-project-a0d8e.firebaseapp.com",
+    databaseURL: "https://esp-project-a0d8e-default-rtdb.europe-west1.firebasedatabase.app",
+    projectId: "esp-project-a0d8e",
+    storageBucket: "esp-project-a0d8e.appspot.com"
+  };
+
+  const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  window.authReady = false;
+
+  onAuthStateChanged(auth, (user) => { window.authReady = !!user; });
+  signInAnonymously(auth).catch(console.warn);
+
+  const form = document.getElementById('contactForm');
+  form?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if(!window.authReady) { alert('מתחבר לשרת...'); return; }
+
+    const data = {
+      name: form.name.value,
+      email: form.email.value,
+      short: form.short.value,
+      long: form.long.value,
+      loveLevel: form.priority.value
+    };
+
+    try {
+      await saveContactMessage(data);
+      alert('ההודעה נשלחה בהצלחה!');
+      form.reset();
+    } catch (err) {
+      alert('שגיאה בשליחה: ' + err.message);
+    }
+  });
+</script>
+</body>
+</html>
