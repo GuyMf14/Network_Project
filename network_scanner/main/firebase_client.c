@@ -8,10 +8,10 @@
 
 static const char *TAG = "FIREBASE";
 
-// הגדרת הכתובת בצורה נקייה
+// כתובת הפרויקט
 #define FIREBASE_HOST "https://esp-project-a0d8e-default-rtdb.europe-west1.firebasedatabase.app"
 
-// --- פונקציות עזר ---
+// --- פונקציות עזר (נשמרו מהמקור) ---
 
 static void clean_mac(const char *mac, char *out, size_t out_size) {
     int j = 0;
@@ -51,7 +51,9 @@ void http_put_json(const char *url, const char *json) {
     }
 
     esp_http_client_set_header(client, "Content-Type", "application/json");
-    esp_http_client_set_post_field(client, json, strlen(json));
+    if (json) {
+        esp_http_client_set_post_field(client, json, strlen(json));
+    }
 
     esp_err_t err = esp_http_client_perform(client);
     if (err != ESP_OK) {
@@ -73,6 +75,8 @@ void firebase_send_device(const char *ip_str, const char *mac_str, const char *v
     cJSON_AddStringToObject(root, "mac", mac_str);
     if (vendor && vendor[0] != '\0') {
         cJSON_AddStringToObject(root, "vendor", vendor);
+    } else {
+        cJSON_AddStringToObject(root, "vendor", "Unknown");
     }
 
     char *json_str = cJSON_PrintUnformatted(root);
@@ -90,7 +94,7 @@ void firebase_set_router_ip(const char *router_ip) {
     http_put_json(url, json_str);
 }
 
-// קריאת נתונים (GET) - הפונקציה הקריטית לקבלת פקודות
+// זו הפונקציה הקריטית שתוקנה - שימוש ב-open/read במקום perform כדי למנוע קריסות
 char* firebase_get_data(const char *path) {
     char url[300];
     snprintf(url, sizeof(url), "%s/%s.json", FIREBASE_HOST, path);
@@ -112,25 +116,28 @@ char* firebase_get_data(const char *path) {
         return NULL;
     }
 
-    esp_err_t err = esp_http_client_perform(client);
-    
+    // שימוש בשיטה היציבה יותר לקריאת נתונים
+    esp_err_t err = esp_http_client_open(client, 0);
     if (err == ESP_OK) {
-        int read_len = esp_http_client_read(client, response_buffer, 511);
-        if (read_len > 0) {
-            response_buffer[read_len] = '\0';
-            strip_quotes(response_buffer);
-            if (strcmp(response_buffer, "null") == 0) {
-                strcpy(response_buffer, "NONE");
-            }
-        } else {
+        int content_length = esp_http_client_fetch_headers(client);
+        int total_read_len = 0, read_len;
+        if (content_length < 0) content_length = 511; // fallback
+
+        while (total_read_len < 511 && total_read_len < content_length) {
+            read_len = esp_http_client_read(client, response_buffer + total_read_len, 511 - total_read_len);
+            if (read_len <= 0) break;
+            total_read_len += read_len;
+        }
+        response_buffer[total_read_len] = '\0';
+
+        strip_quotes(response_buffer);
+        // טיפול במקרים של null או מחרוזת ריקה מפיירבייס
+        if (strcmp(response_buffer, "null") == 0 || strlen(response_buffer) == 0) {
             strcpy(response_buffer, "NONE");
         }
     } else {
-        if (err != ESP_ERR_HTTP_CONNECT) {
-             ESP_LOGE(TAG, "GET Error: %s", esp_err_to_name(err));
-        }
-        free(response_buffer);
-        response_buffer = NULL;
+        // במקרה של שגיאת התחברות
+        strcpy(response_buffer, "NONE");
     }
 
     esp_http_client_cleanup(client);
@@ -142,6 +149,7 @@ void firebase_set_data(const char *path, const char *value) {
     snprintf(url, sizeof(url), "%s/%s.json", FIREBASE_HOST, path);
     
     char json_str[512];
+    // אם הערך הוא JSON בעצמו, לא עוטפים במרכאות
     if (value[0] == '{' || value[0] == '[') {
         snprintf(json_str, sizeof(json_str), "%s", value);
     } else {

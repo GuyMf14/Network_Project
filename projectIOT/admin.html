@@ -20,7 +20,6 @@
     }
     .modal h3 { margin-top: 0; color: var(--accent); border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px; }
     
-    /* אנימציית טעינה (Loader) */
     .loader {
       border: 4px solid rgba(76, 201, 240, 0.1);
       border-top: 4px solid var(--accent);
@@ -30,7 +29,6 @@
     }
     @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
 
-    /* טבלת דוח סריקה Nmap */
     .scan-report-table {
       width: 100%; border-collapse: collapse; margin-top: 15px;
       font-size: 0.9rem; background: rgba(0,0,0,0.2); border-radius: 8px; overflow: hidden;
@@ -45,7 +43,6 @@
     .status-closed { background: rgba(248, 113, 113, 0.2); color: #f87171; }
     .banner-text { font-family: monospace; color: var(--accent); font-size: 0.85rem; word-break: break-all; }
 
-    /* ניווט ולשוניות */
     .tabs { display: flex; gap: 10px; margin-bottom: 16px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px; }
     .tab-btn { background: none; color: var(--muted); border: none; padding: 8px 16px; cursor: pointer; font-size: 1rem; transition: 0.3s; }
     .tab-btn.active { color: var(--accent); font-weight: bold; border-bottom: 2px solid var(--accent); }
@@ -54,6 +51,13 @@
     
     @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
     .hidden { display: none !important; }
+
+    /* כפתורי פעולה בטבלה */
+    .action-btn { margin-left: 5px; cursor: pointer; border: none; padding: 5px 10px; border-radius: 4px; font-weight: bold; }
+    .btn-scan { background: #4cc9f0; color: #000; }
+    .btn-bomb { background: #ff4d4d; color: #fff; }
+    .btn-edit { background: #fca311; color: #000; }
+    .btn-del { background: #333; color: #fff; }
   </style>
 </head>
 <body>
@@ -95,8 +99,9 @@
         </div>
 
         <div id="devicesTab" class="tab-content active">
-          <div style="margin-bottom:15px; text-align:left;">
-            <button class="btn btn-danger" id="clearDevicesBtn">נקה את כל המכשירים (Reset)</button>
+          <div style="margin-bottom:15px; display:flex; justify-content:space-between; align-items:center;">
+             <span>מזהה ראוטר ציבורי: <strong id="routerIp" style="color:var(--accent)">Scanning...</strong></span>
+             <button class="btn btn-danger" id="clearDevicesBtn">נקה את כל המכשירים (Reset)</button>
           </div>
           <div class="table-scroll">
             <table class="data-table">
@@ -104,7 +109,7 @@
                 <tr>
                   <th>IP Address</th>
                   <th>MAC Address</th>
-                  <th>Vendor / Status</th>
+                  <th>Vendor / Name</th>
                   <th>פעולות</th>
                 </tr>
               </thead>
@@ -141,10 +146,11 @@
     <div class="modal" style="max-width: 400px;">
       <h3>כניסת מנהל</h3>
       <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:20px;">
-        <label>אימייל</label>
-        <input id="email" type="email" placeholder="admin@example.com" style="padding:12px; border-radius:8px; background:rgba(0,0,0,0.2); border:1px solid #333; color:#fff;">
-        <label>סיסמה</label>
-        <input id="password" type="password" placeholder="********" style="padding:12px; border-radius:8px; background:rgba(0,0,0,0.2); border:1px solid #333; color:#fff;">
+        <label for="email">אימייל</label>
+        <input id="email" name="email" type="email" autocomplete="username" placeholder="admin@example.com" style="padding:12px; border-radius:8px; background:rgba(0,0,0,0.2); border:1px solid #333; color:#fff;">
+        
+        <label for="password">סיסמה</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" placeholder="********" style="padding:12px; border-radius:8px; background:rgba(0,0,0,0.2); border:1px solid #333; color:#fff;">
       </div>
       <div style="display:flex; gap:10px; justify-content:flex-end;">
         <button class="btn" id="cancelLogin" style="background:#444">ביטול</button>
@@ -183,189 +189,6 @@
     </div>
   </div>
 
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-    import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-    import { getDatabase, ref, onValue, remove, set } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
-
-    const firebaseConfig = {
-      apiKey: "AIzaSyBvF4lno_CMn7ygtuXhdgICXS_wB8Q5rFc",
-      authDomain: "esp-project-a0d8e.firebaseapp.com",
-      databaseURL: "https://esp-project-a0d8e-default-rtdb.europe-west1.firebasedatabase.app",
-      projectId: "esp-project-a0d8e",
-      storageBucket: "esp-project-a0d8e.appspot.com"
-    };
-
-    const app = initializeApp(firebaseConfig);
-    const auth = getAuth(app);
-    const db = getDatabase(app);
-    const ADMIN_EMAIL = "guy22azoulay@gmail.com";
-
-    let currentScanningIp = null;
-
-    // UI Elements
-    const loginBtn = document.getElementById('loginBtn');
-    const logoutBtn = document.getElementById('logoutBtn');
-    const adminContent = document.getElementById('adminContent');
-    const guestMsg = document.getElementById('guestMsg');
-    const statusEl = document.getElementById('status');
-    const loginModal = document.getElementById('loginModal');
-    const advModal = document.getElementById('advancedScanModal');
-
-    // Auth Observer
-    onAuthStateChanged(auth, (user) => {
-      if (user && user.email === ADMIN_EMAIL) {
-        statusEl.textContent = "מחובר: אדמין";
-        loginBtn.style.display = 'none';
-        logoutBtn.style.display = 'inline-block';
-        adminContent.classList.remove('hidden');
-        guestMsg.style.display = 'none';
-        loadMessages();
-        loadDevices();
-        listenToScanResults(); 
-      } else {
-        statusEl.textContent = user ? "גישה מוגבלת" : "לא מחובר";
-        loginBtn.style.display = 'inline-block';
-        logoutBtn.style.display = 'none';
-        adminContent.classList.add('hidden');
-        guestMsg.style.display = 'block';
-      }
-    });
-
-    // Login/Logout Handlers
-    loginBtn.onclick = () => loginModal.style.display = 'flex';
-    document.getElementById('cancelLogin').onclick = () => loginModal.style.display = 'none';
-    logoutBtn.onclick = () => signOut(auth);
-    document.getElementById('doLogin').onclick = async () => {
-      const email = document.getElementById('email').value;
-      const pass = document.getElementById('password').value;
-      try {
-        await signInWithEmailAndPassword(auth, email, pass);
-        loginModal.style.display = 'none';
-      } catch (e) { alert("שגיאה: " + e.message); }
-    };
-
-    // Tabs Logic
-    document.querySelectorAll('.tab-btn').forEach(btn => {
-      btn.onclick = () => {
-        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-        document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
-        btn.classList.add('active');
-        document.getElementById(btn.dataset.tab).classList.add('active');
-      };
-    });
-
-    // Load Functions
-    function loadMessages() {
-      onValue(ref(db, 'contactMessages'), (snap) => {
-        const body = document.getElementById('messagesBody');
-        body.innerHTML = '';
-        const data = snap.val();
-        if(!data) { body.innerHTML = '<tr><td colspan="5">אין הודעות.</td></tr>'; return; }
-        Object.values(data).forEach(m => {
-          const d = m.createdAt ? new Date(m.createdAt).toLocaleString('he-IL') : '-';
-          body.innerHTML += `<tr><td>${d}</td><td>${m.name}</td><td>${m.email}</td><td>${m.long || m.short}</td><td>${m.loveLevel}</td></tr>`;
-        });
-      });
-    }
-
-    function loadDevices() {
-      onValue(ref(db, 'devices'), (snap) => {
-        const body = document.getElementById('devicesBody');
-        body.innerHTML = '';
-        const data = snap.val();
-        if(!data) { body.innerHTML = '<tr><td colspan="4">מחפש מכשירים ברשת...</td></tr>'; return; }
-        Object.entries(data).forEach(([key, dev]) => {
-          body.innerHTML += `
-            <tr>
-              <td>${dev.ip}</td>
-              <td>${dev.mac}</td>
-              <td><span class="note">${dev.vendor || 'Active'}</span></td>
-              <td style="display:flex; gap:8px;">
-                <button class="btn" style="background:var(--accent); color:#000; padding:4px 10px;" onclick="window.startAdvancedScan('${dev.ip}')">Advanced Scan</button>
-                <button class="btn btn-danger" style="padding:4px 10px;" onclick="window.delDev('${key}')">הסר</button>
-              </td>
-            </tr>`;
-        });
-      });
-    }
-
-    // --- לוגיקת סריקה מתקדמת (תיקון חשוב: שימוש ב-info_X) ---
-
-    window.startAdvancedScan = async (ip) => {
-      currentScanningIp = ip;
-      document.getElementById('advModalTitle').textContent = `סריקת עומק: ${ip}`;
-      document.getElementById('scanLoading').classList.remove('hidden');
-      document.getElementById('scanResults').classList.add('hidden');
-      advModal.style.display = 'flex';
-
-      try {
-        // איפוס תוצאה קודמת למניעת בלבול
-        await set(ref(db, "scan_results/last_scan"), "NONE");
-        // שליחת הפקודה החדשה
-        await set(ref(db, "commands/scan_target"), ip);
-      } catch (e) { alert("שגיאה בשליחת פקודה: " + e.message); }
-    };
-
-    function listenToScanResults() {
-      const lastScanRef = ref(db, "scan_results/last_scan");
-      onValue(lastScanRef, (snap) => {
-        const data = snap.val();
-        if (!data || !currentScanningIp) return;
-        
-        // בדיקה שהתוצאה היא עבור ה-IP שביקשנו כרגע
-        if (typeof data === 'object' && data.ip === currentScanningIp && data.status === "Completed") {
-          renderScanResults(data);
-        }
-      });
-    }
-
-    function renderScanResults(data) {
-      const body = document.getElementById('advScanBody');
-      body.innerHTML = '';
-      
-      // מעבר על פורטים (המפתחות שמתחילים ב-p)
-      Object.keys(data).forEach(key => {
-        if (key.startsWith('p')) {
-          const portNum = key.substring(1); // חילוץ המספר (למשל 80 מתוך p80)
-          const isOpen = data[key] === "OPEN";
-          const infoKey = `info_${portNum}`; // שם המפתח של המידע (למשל info_80)
-          const serviceInfo = data[infoKey] || (isOpen ? "Unknown Service" : "---");
-          
-          body.innerHTML += `
-            <tr>
-              <td><strong>${portNum}</strong></td>
-              <td><span class="status-badge ${isOpen ? 'status-open' : 'status-closed'}">${isOpen ? 'OPEN' : 'CLOSED'}</span></td>
-              <td class="banner-text">${serviceInfo}</td>
-            </tr>`;
-        }
-      });
-
-      document.getElementById('scanLoading').classList.add('hidden');
-      document.getElementById('scanResults').classList.remove('hidden');
-    }
-
-    // פונקציה לניקוי מסד נתונים מלא
-    window.clearAllData = async () => {
-        if(!confirm('האם אתה בטוח? פעולה זו תנקה את כל המכשירים ותאפס את הסריקות.')) return;
-        
-        try {
-            await remove(ref(db, 'devices'));
-            await set(ref(db, 'commands/scan_target'), "NONE");
-            await set(ref(db, 'scan_results/last_scan'), "NONE");
-            alert('הנתונים נוקו בהצלחה.');
-        } catch(e) { alert('שגיאה בניקוי: ' + e.message); }
-    };
-
-    window.delDev = (k) => confirm('למחוק מכשיר זה מהרשימה?') && remove(ref(db, 'devices/'+k));
-    
-    // חיבור כפתור הניקוי הראשי
-    document.getElementById('clearDevicesBtn').onclick = window.clearAllData;
-    
-    document.getElementById('closeAdvModal').onclick = () => {
-        advModal.style.display = 'none';
-        currentScanningIp = null;
-    };
-  </script>
+  <script type="module" src="js/main.js"></script>
 </body>
 </html>
