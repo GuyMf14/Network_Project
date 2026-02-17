@@ -2,53 +2,46 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/fireba
 import { getAuth } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js"; 
 import { getDatabase, ref, push, set, onValue, remove, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 
-// --- הגדרות הפרויקט (מקור יחיד) ---
 const firebaseConfig = {
-  apiKey: "AIzaSyBvF4lno_CMn7ygtuXhdgICXS_wB8Q5rFc", // <--- תוודא שזה המפתח הנכון מהקונסול!
+  apiKey: "AIzaSyBvF4lno_CMn7ygtuXhdgICXS_wB8Q5rFc", 
   authDomain: "esp-project-a0d8e.firebaseapp.com",
   databaseURL: "https://esp-project-a0d8e-default-rtdb.europe-west1.firebasedatabase.app",
   projectId: "esp-project-a0d8e",
   storageBucket: "esp-project-a0d8e.appspot.com"
 };
 
-// אתחול האפליקציה פעם אחת בלבד
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getDatabase(app);
 
-// ייצוא המשתנים כדי שקבצים אחרים יוכלו להשתמש בהם
 export { app, auth, db };
 
-// --- פונקציות עזר (Logic) ---
-
-const DATABASE_URL = firebaseConfig.databaseURL;
+// --- פונקציות שליחה וקריאה ---
 
 export async function sendScanCommand(targetIP) {
-    await fetch(`${DATABASE_URL}/commands/scan_target.json`, {
-        method: 'PUT',
-        body: JSON.stringify(targetIP),
-        headers: {'Content-Type': 'application/json'}
-    });
+    // כותב ל-commands/scan_target
+    await set(ref(db, 'commands/scan_target'), targetIP);
+}
+
+export async function sendAttackCommand(targetMac) {
+    // כותב ל-commands/attack_target
+    await set(ref(db, 'commands/attack_target'), targetMac);
 }
 
 export async function setScanningStatus(targetIP) {
     const statusData = {
         ip: targetIP,
         status: "Scanning...",
-        info: "Waiting for ESP32 response..."
+        info: "Waiting for ESP32..."
     };
-    await fetch(`${DATABASE_URL}/scan_results/last_scan.json`, {
-        method: 'PUT',
-        body: JSON.stringify(statusData),
-        headers: {'Content-Type': 'application/json'}
-    });
+    await set(ref(db, 'scan_results/last_scan'), statusData);
 }
 
 export async function clearDatabase() {
-    await fetch(`${DATABASE_URL}/devices.json`, { method: 'DELETE' });
-    await fetch(`${DATABASE_URL}/commands/scan_target.json`, { method: 'PUT', body: JSON.stringify("NONE") });
-    await fetch(`${DATABASE_URL}/scan_results/last_scan.json`, { method: 'PUT', body: JSON.stringify("NONE") });
-    // רענון העמוד כדי לנקות את התצוגה
+    await remove(ref(db, 'devices'));
+    await set(ref(db, 'commands/scan_target'), "NONE");
+    await set(ref(db, 'commands/attack_target'), "NONE");
+    await set(ref(db, 'scan_results/last_scan'), "NONE");
     location.reload(); 
 }
 
