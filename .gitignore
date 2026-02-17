@@ -1,1 +1,22 @@
+# --- ESP-IDF Build Artifacts (הכי חשוב - שוקל מאות מגה) ---
 build/
+sdkconfig.old
+*.bin
+*.elf
+*.map
+*.hex
+
+# --- Editor & OS Files (הגדרות אישיות שלא צריך בגיט) ---
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# --- External Libraries (קבצים כבדים שאפשר להוריד מחדש) ---
+managed_components/
+dependencies.lock
+
+# --- ספציפי לפרויקט שלך (כדי לעקוף את מגבלת ה-100MB) ---
+# את ספריית u8g2 נוריד מחדש כשנרצה לקמפל, אבל לא נעלה אותה לגיט
+network_scanner/components/u8g2/
+components/u8g2/
