@@ -9,13 +9,21 @@ import {
     clearDatabase,
     deleteDevice,
     updateDeviceName,
+    updateDeviceVendor, 
     onMessagesUpdate
 } from "./firebaseclient.js";
+
+// ייבוא מסד הנתונים החדש שיצרנו
+import { LOCAL_MAC_DB } from "./vendor_db.js";
 
 import { signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
 const ADMIN_EMAIL = "guy22azoulay@gmail.com";
 let currentScanningIp = null;
+
+// תור בקשות
+const vendorQueue = [];
+let isQueueRunning = false;
 
 // אלמנטים
 const adminContent = document.getElementById('adminContent');
@@ -23,19 +31,12 @@ const cardsContainer = document.getElementById('devicesList');
 
 // --- Auth Handling ---
 onAuthStateChanged(auth, (user) => {
-    // טיפול בתצוגת אדמין
     if (adminContent) handleAdminPageAuth(user);
-    
-    // תמיד נטען את המכשירים (גם בבית וגם באדמין)
     loadDevices(user);
-    
-    // אם יש מקום ל-IP של הראוטר
     onRouterIPUpdate((ip) => {
         const el = document.getElementById('routerIp');
         if(el) el.textContent = ip || "Scanning...";
     });
-
-    // טעינת נתונים נוספים לאדמין בלבד
     if (adminContent && user && user.email === ADMIN_EMAIL) {
         listenToScanResults();
         loadMessages();
@@ -63,12 +64,78 @@ function handleAdminPageAuth(user) {
     }
 }
 
-// --- Devices Table / List Logic ---
+// --- הוספה לתור (עם בדיקה מקומית) ---
+function queueVendorLookup(mac, key) {
+    // 1. נרמול ה-MAC (אותיות גדולות) ולקחת את ה-OUI (ההתחלה)
+    const normalizedMac = mac.toUpperCase();
+    const prefix = normalizedMac.substring(0, 8); // למשל C0:84:7D
+    
+    // 2. בדיקה במאגר המקומי (הכי אמין ומהיר)
+    if (LOCAL_MAC_DB[prefix]) {
+        console.log(`✅ Local Match: ${mac} -> ${LOCAL_MAC_DB[prefix]}`);
+        updateDeviceVendor(key, LOCAL_MAC_DB[prefix]);
+        return; 
+    }
+
+    // 3. אם לא מצאנו מקומית, נוסיף לתור האינטרנטי
+    const exists = vendorQueue.some(item => item.key === key);
+    if (!exists) {
+        vendorQueue.push({ mac, key });
+        processVendorQueue();
+    }
+}
+
+// --- מעבד התור (API Fallback) ---
+async function processVendorQueue() {
+    if (isQueueRunning || vendorQueue.length === 0) return;
+
+    isQueueRunning = true;
+
+    while (vendorQueue.length > 0) {
+        const item = vendorQueue.shift();
+        const { mac, key } = item;
+
+        try {
+            console.log(`🔍 Searching API for: ${mac}...`);
+            
+            // ניסיון ישיר ל-MacLookup (ללא פרוקסי כבד)
+            // זהו API שתומך ב-CORS ברוב המקרים
+            const response = await fetch(`https://api.maclookup.app/v2/macs/${mac}`);
+            
+            if (response.ok) {
+                const data = await response.json();
+                if (data && data.company) {
+                    console.log(`✅ API Success: ${mac} -> ${data.company}`);
+                    await updateDeviceVendor(key, data.company);
+                } else {
+                    console.warn(`❌ Not Found in API: ${mac}`);
+                    await updateDeviceVendor(key, "Unknown Vendor");
+                }
+            } else {
+                console.warn(`API Error ${response.status} for ${mac}`);
+                // במקרה של שגיאה (עומס), נסמן כ-Unknown כדי לא לתקוע את המערכת
+                // תוכל לערוך ידנית את השם אם תרצה
+                await updateDeviceVendor(key, "Generic Device");
+            }
+
+        } catch (error) {
+            console.error(`Network Error for ${mac}:`, error);
+        }
+
+        // המתנה של 1.5 שניות בין בקשות API כדי לא לקבל חסימה
+        await new Promise(r => setTimeout(r, 1500));
+    }
+
+    isQueueRunning = false;
+    console.log("Queue finished.");
+}
+
+
+// --- Devices Logic ---
 function loadDevices(user) {
     onDevicesUpdate((data) => {
         const tableBody = document.getElementById('devicesBody');
 
-        // איפוס
         if (cardsContainer) cardsContainer.innerHTML = '';
         if (tableBody) tableBody.innerHTML = '';
 
@@ -79,11 +146,16 @@ function loadDevices(user) {
         }
         
         Object.entries(data).forEach(([key, dev]) => {
-            // לוגיקת שמות: אם המשתמש נתן שם (customName) נציג אותו, אחרת נציג Vendor, אחרת Unknown
-            const displayName = dev.customName || dev.vendor || 'Unknown Device';
-            const vendorInfo = dev.vendor || 'Unknown';
+            
+            // בדיקה: אם אין יצרן - הפעל זיהוי
+            if ((!dev.vendor || dev.vendor === "" || dev.vendor === "Unknown" || dev.vendor === "Scanning...") && dev.mac && dev.mac.length > 10) {
+                 queueVendorLookup(dev.mac, key);
+            }
 
-            // --- תצוגה לעמוד הבית (כרטיסיות - משתמש רגיל) ---
+            const displayName = dev.customName || dev.vendor || 'Unknown Device';
+            const vendorInfo = dev.vendor || 'Scanning...';
+
+            // --- תצוגה (Home) ---
             if (cardsContainer) {
                 const card = document.createElement('div');
                 card.className = 'device-card';
@@ -100,33 +172,28 @@ function loadDevices(user) {
                 cardsContainer.appendChild(card);
             }
 
-            // --- תצוגה לעמוד אדמין (טבלה - ניהול מלא) ---
+            // --- תצוגה (Admin) ---
             if (tableBody && user && user.email === ADMIN_EMAIL) {
                 const row = document.createElement('tr');
                 
-                // עמודות מידע
                 const ipTd = document.createElement('td'); ipTd.textContent = dev.ip;
                 const macTd = document.createElement('td'); macTd.textContent = dev.mac;
                 
-                // עמודת שם/יצרן (מאפשר לראות גם את השם שנתת וגם את היצרן המקורי)
                 const vendorTd = document.createElement('td');
                 vendorTd.innerHTML = dev.customName 
                     ? `<span style="color:#fca311; font-weight:bold;">${dev.customName}</span> <br><small style="color:#aaa;">(${vendorInfo})</small>`
                     : vendorInfo;
 
-                // עמודת פעולות
                 const actionsTd = document.createElement('td');
                 actionsTd.style.display = 'flex';
                 actionsTd.style.justifyContent = 'flex-end';
                 actionsTd.style.gap = '5px';
 
-                // כפתור Scan
                 const btnScan = document.createElement('button');
                 btnScan.textContent = 'Scan 🛡️';
                 btnScan.className = 'action-btn btn-scan';
                 btnScan.onclick = () => startAdvancedScan(dev.ip);
 
-                // כפתור Bomb
                 const btnBomb = document.createElement('button');
                 btnBomb.textContent = 'Bomb 💥';
                 btnBomb.className = 'action-btn btn-bomb';
@@ -137,23 +204,18 @@ function loadDevices(user) {
                     }
                 };
 
-                // כפתור עריכת שם (NEW!)
                 const btnEdit = document.createElement('button');
                 btnEdit.textContent = '✏️';
                 btnEdit.className = 'action-btn btn-edit';
-                btnEdit.title = "שנה שם מכשיר (למשל: Nadav PC)";
                 btnEdit.onclick = async () => {
-                    const newName = prompt("הכנס שם חדש למכשיר:", dev.customName || "");
-                    if (newName !== null) { // רק אם לא לחץ ביטול
-                        await updateDeviceName(key, newName);
-                    }
+                    const newName = prompt("שם חדש למכשיר:", dev.customName || "");
+                    if (newName !== null) await updateDeviceName(key, newName);
                 };
 
-                // כפתור מחיקה
                 const btnDel = document.createElement('button');
                 btnDel.textContent = 'X';
                 btnDel.className = 'action-btn btn-del';
-                btnDel.onclick = () => { if(confirm("למחוק מכשיר זה מהרשימה?")) deleteDevice(key); };
+                btnDel.onclick = () => { if(confirm("למחוק?")) deleteDevice(key); };
 
                 actionsTd.append(btnScan, btnBomb, btnEdit, btnDel);
                 row.append(ipTd, macTd, vendorTd, actionsTd);
@@ -176,7 +238,6 @@ function loadMessages() {
     });
 }
 
-// --- סריקה מתקדמת ---
 async function startAdvancedScan(ip) {
     currentScanningIp = ip;
     const modal = document.getElementById('advancedScanModal');
@@ -198,7 +259,6 @@ async function startAdvancedScan(ip) {
 function listenToScanResults() {
     onScanResultsUpdate((data) => {
         if (!data || data === "NONE") return;
-        // מוודאים שזה הסריקה של המכשיר הנוכחי
         if (typeof data === 'object' && data.ip === currentScanningIp && data.status === "Completed") {
             const body = document.getElementById('advScanBody');
             if(body) {
@@ -209,12 +269,7 @@ function listenToScanResults() {
                         const isOpen = data[key] === "OPEN";
                         const infoKey = `info_${portNum}`;
                         const serviceInfo = data[infoKey] || (isOpen ? "Unknown Service" : "---");
-                        body.innerHTML += `
-                            <tr>
-                                <td>${portNum}</td>
-                                <td><span class="status-badge ${isOpen ? 'status-open' : 'status-closed'}">${data[key]}</span></td>
-                                <td class="banner-text">${serviceInfo}</td>
-                            </tr>`;
+                        body.innerHTML += `<tr><td>${portNum}</td><td><span class="status-badge ${isOpen ? 'status-open' : 'status-closed'}">${data[key]}</span></td><td class="banner-text">${serviceInfo}</td></tr>`;
                     }
                 });
                 document.getElementById('scanLoading').classList.add('hidden');
@@ -224,38 +279,22 @@ function listenToScanResults() {
     });
 }
 
-// --- ניהול מודאלים וכפתורים ---
-
-// סגירת מודל סריקה
 const closeScan = document.getElementById('closeAdvModal');
-if(closeScan) closeScan.onclick = () => {
-    document.getElementById('advancedScanModal').style.display = 'none';
-    currentScanningIp = null;
-};
-
-// כפתור ניקוי כללי
+if(closeScan) closeScan.onclick = () => { document.getElementById('advancedScanModal').style.display = 'none'; currentScanningIp = null; };
 const clearBtn = document.getElementById('clearDevicesBtn');
-if(clearBtn) clearBtn.onclick = () => { if(confirm('לנקות את כל המכשירים מהמסד?')) clearDatabase(); };
+if(clearBtn) clearBtn.onclick = () => { if(confirm('לנקות הכל?')) clearDatabase(); };
 
-// כפתורי לוגין
 const loginModal = document.getElementById('loginModal');
 if(loginModal) {
     document.getElementById('doLogin').onclick = async () => {
-        try {
-            await signInWithEmailAndPassword(auth, document.getElementById('email').value, document.getElementById('password').value);
-            loginModal.style.display = 'none';
-        } catch(e) { alert("שגיאה: " + e.message); }
+        try { await signInWithEmailAndPassword(auth, document.getElementById('email').value, document.getElementById('password').value); loginModal.style.display = 'none'; } 
+        catch(e) { alert("שגיאה: " + e.message); }
     };
     document.getElementById('cancelLogin').onclick = () => loginModal.style.display = 'none';
-    
-    const loginMain = document.getElementById('loginBtn');
-    if(loginMain) loginMain.onclick = () => loginModal.style.display = 'flex';
-    
-    const logoutMain = document.getElementById('logoutBtn');
-    if(logoutMain) logoutMain.onclick = () => signOut(auth);
+    const loginMain = document.getElementById('loginBtn'); if(loginMain) loginMain.onclick = () => loginModal.style.display = 'flex';
+    const logoutMain = document.getElementById('logoutBtn'); if(logoutMain) logoutMain.onclick = () => signOut(auth);
 }
 
-// ניהול טאבים
 document.querySelectorAll('.tab-btn').forEach(btn => {
     btn.onclick = () => {
         document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));

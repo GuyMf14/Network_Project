@@ -27,8 +27,8 @@
    the config you want - ie #define EXAMPLE_WIFI_SSID "mywifissid"
 */
 #define BLINK_GPIO 2
-#define EXAMPLE_ESP_WIFI_SSID      "Atuda-2.4"
-#define EXAMPLE_ESP_WIFI_PASS       "22222222"
+#define EXAMPLE_ESP_WIFI_SSID      "Hadas"
+#define EXAMPLE_ESP_WIFI_PASS       "Tp-0525555470"
 #define EXAMPLE_ESP_MAXIMUM_RETRY  '50'
 
 //globals

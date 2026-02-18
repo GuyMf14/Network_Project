@@ -43,6 +43,13 @@ export async function updateDeviceName(key, newName) {
     });
 }
 
+// --- חדש: עדכון יצרן אוטומטי ---
+export async function updateDeviceVendor(key, vendorName) {
+    await update(ref(db, `devices/${key}`), {
+        vendor: vendorName
+    });
+}
+
 export async function clearDatabase() {
     await remove(ref(db, 'devices'));
     await set(ref(db, 'commands/scan_target'), "NONE");
