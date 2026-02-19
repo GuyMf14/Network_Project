@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>לוח מנהל — WaveLock Advanced Admin</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <style>
+    /* עיצוב המודאלים */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.85);
+      display: none; align-items: center; justify-content: center; z-index: 1000;
+      backdrop-filter: blur(5px);
+    }
+    .modal {
+      width: min(600px, 95%); background: var(--panel); 
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: var(--radius); padding: 24px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.7);
+    }
+    .modal h3 { margin-top: 0; color: var(--accent); border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px; }
+    
+    .loader {
+      border: 4px solid rgba(76, 201, 240, 0.1);
+      border-top: 4px solid var(--accent);
+      border-radius: 50%; width: 45px; height: 45px;
+      animation: spin 1s linear infinite;
+      display: inline-block; margin-bottom: 15px;
+    }
+    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+    .scan-report-table {
+      width: 100%; border-collapse: collapse; margin-top: 15px;
+      font-size: 0.9rem; background: rgba(0,0,0,0.2); border-radius: 8px; overflow: hidden;
+    }
+    .scan-report-table th, .scan-report-table td {
+      padding: 12px; text-align: right; border-bottom: 1px solid rgba(255,255,255,0.05);
+    }
+    .scan-report-table th { background: rgba(255,255,255,0.05); color: var(--muted); }
+    
+    .status-badge { padding: 3px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: bold; }
+    .status-open { background: rgba(74, 222, 128, 0.2); color: #4ade80; }
+    .status-closed { background: rgba(248, 113, 113, 0.2); color: #f87171; }
+    .banner-text { font-family: monospace; color: var(--accent); font-size: 0.85rem; word-break: break-all; }
+
+    .tabs { display: flex; gap: 10px; margin-bottom: 16px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px; }
+    .tab-btn { background: none; color: var(--muted); border: none; padding: 8px 16px; cursor: pointer; font-size: 1rem; transition: 0.3s; }
+    .tab-btn.active { color: var(--accent); font-weight: bold; border-bottom: 2px solid var(--accent); }
+    .tab-content { display: none; animation: fadeIn 0.3s; }
+    .tab-content.active { display: block; }
+    
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    .hidden { display: none !important; }
+
+    /* כפתורי פעולה בטבלה */
+    .action-btn { margin-left: 5px; cursor: pointer; border: none; padding: 5px 10px; border-radius: 4px; font-weight: bold; }
+    .btn-scan { background: #4cc9f0; color: #000; }
+    .btn-bomb { background: #ff4d4d; color: #fff; }
+    .btn-edit { background: #fca311; color: #000; }
+    .btn-del { background: #333; color: #fff; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="container nav">
+      <div class="brand">
+        <a class="logo" href="index.html"><img src="img/Logo.png" alt="לוגו"/></a>
+        <div>
+          <div class="brand-title">WaveLock Systems</div>
+          <div class="brand-subtitle">לוח בקרה מרכזי</div>
+        </div>
+      </div>
+      <nav id="navLinks" class="nav-links">
+        <a href="index.html">בית</a>
+        <a href="about.html">אודות</a>
+        <a href="gallery.html">גלריה</a>
+        <a href="contact.html">צור קשר</a>
+        <a href="admin.html" class="active">מנהל</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="panel">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <h1>קונסולת ניהול</h1>
+        <div style="display:flex; gap:10px; align-items:center;">
+          <span id="status" class="note">מזהה חיבור...</span>
+          <button class="btn" id="loginBtn">כניסה</button>
+          <button class="btn btn-danger" id="logoutBtn" style="display:none">יציאה</button>
+        </div>
+      </div>
+
+      <div id="adminContent" class="hidden" style="margin-top:24px;">
+        <div class="tabs">
+          <button class="tab-btn active" data-tab="devicesTab">סורק רשת (Devices)</button>
+          <button class="tab-btn" data-tab="messagesTab">הודעות מהאתר</button>
+        </div>
+
+        <div id="devicesTab" class="tab-content active">
+          <div style="margin-bottom:15px; display:flex; justify-content:space-between; align-items:center;">
+             <span>מזהה ראוטר ציבורי: <strong id="routerIp" style="color:var(--accent)">Scanning...</strong></span>
+             <button class="btn btn-danger" id="clearDevicesBtn">נקה את כל המכשירים (Reset)</button>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>IP Address</th>
+                  <th>MAC Address</th>
+                  <th>Vendor / Name</th>
+                  <th>פעולות</th>
+                </tr>
+              </thead>
+              <tbody id="devicesBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="messagesTab" class="tab-content">
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>זמן</th>
+                  <th>שם</th>
+                  <th>אימייל</th>
+                  <th>תוכן</th>
+                  <th>ציון</th>
+                </tr>
+              </thead>
+              <tbody id="messagesBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      
+      <div id="guestMsg" style="margin-top:20px; text-align:center;">
+        <p>נא להתחבר כמנהל כדי לגשת לנתוני המערכת.</p>
+      </div>
+    </div>
+  </main>
+
+  <div class="modal-backdrop" id="loginModal">
+    <div class="modal" style="max-width: 400px;">
+      <h3>כניסת מנהל</h3>
+      <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:20px;">
+        <label for="email">אימייל</label>
+        <input id="email" name="email" type="email" autocomplete="username" placeholder="admin@example.com" style="padding:12px; border-radius:8px; background:rgba(0,0,0,0.2); border:1px solid #333; color:#fff;">
+        
+        <label for="password">סיסמה</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" placeholder="********" style="padding:12px; border-radius:8px; background:rgba(0,0,0,0.2); border:1px solid #333; color:#fff;">
+      </div>
+      <div style="display:flex; gap:10px; justify-content:flex-end;">
+        <button class="btn" id="cancelLogin" style="background:#444">ביטול</button>
+        <button class="btn" id="doLogin">התחבר</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="advancedScanModal">
+    <div class="modal">
+      <h3 id="advModalTitle">סריקת Nmap מתקדמת</h3>
+      
+      <div id="scanLoading" style="text-align: center; padding: 30px;">
+        <div class="loader"></div>
+        <p class="note pulse">ה-ESP32 סורק כעת את המטרה... זה עשוי לקחת כ-15 שניות.</p>
+      </div>
+
+      <div id="scanResults" class="hidden">
+        <div class="table-scroll" style="max-height: 350px;">
+          <table class="scan-report-table">
+            <thead>
+              <tr>
+                <th>פורט</th>
+                <th>סטטוס</th>
+                <th>Banner / Service Info</th>
+              </tr>
+            </thead>
+            <tbody id="advScanBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="actions" style="margin-top:20px; display:flex; justify-content:flex-end;">
+        <button class="btn" id="closeAdvModal">סגור דוח</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

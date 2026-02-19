@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>אודות — WaveLock: Network Analysis & Sniffing</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+<header>
+  <div class="container nav">
+    <div class="brand">
+      <a class="logo" href="index.html"><img src="img/Logo.png" alt="לוגו האתר"/></a>
+      <div>
+        <div class="brand-title">WaveLock Systems</div>
+        <div class="brand-subtitle">שקיפות רשת מלאה, בזמן אמת</div>
+      </div>
+    </div>
+    <nav id="navLinks" class="nav-links" aria-label="ניווט">
+      <a href="index.html">בית</a>
+      <a href="about.html" class="active">אודות</a>
+      <a href="gallery.html">גלריה</a>
+      <a href="contact.html">צור קשר</a>
+      <a href="admin.html">מנהל</a>
+    </nav>
+  </div>
+</header>
+
+<main class="container">
+  <article class="panel">
+    <h1>על הפרויקט — WaveLock Network Sniffer & Analyzer</h1>
+    <p class="note">פרויקט גמר מתקדם המדגים יכולות ניטור תעבורה (Sniffing) ומיפוי רשתות LAN, המבוסס על מיקרו-בקר ESP32 וארכיטקטורת ענן היברידית.</p>
+
+    <h2>חזון ומטרה: שליטה דרך נראות</h2>
+    <p>
+      בעידן ה-IoT (האינטרנט של הדברים), שבו כל מכשיר ביתי הופך לנקודת קצה ברשת, היכולת לנטר ולנתח את המרחב הדיגיטלי היא קריטית. חברת <strong>WaveLock Systems</strong> (הווירטואלית) הוקמה מתוך הבנה ש"אי אפשר לאבטח את מה שאי אפשר לראות".
+    </p>
+    <p>
+      המערכת שפיתחנו אינה מסתפקת בניטור פאסיבי. היא מבצעת <strong>Network Enumeration</strong> אקטיבי, ממפה את הטופולוגיה של הרשת המקומית, ומספקת למנהל הרשת "מבט על" (God View) של כלל המכשירים המחוברים. מטרת העל היא יצירת כלי דיאגנוסטי (Diagnostic Tool) בעלות נמוכה אך עם יכולות Enterprise, המאפשר זיהוי מהיר של מכשירים זרים, ניתוח עומסים פוטנציאלי, והבנת זרימת המידע בשכבות הנמוכות של מודל ה-OSI.
+    </p>
+
+    <h2>איך זה עובד: מתחת למכסה המנוע (ARP Sniffing)</h2>
+    <p>
+      בלב המערכת פועם בקר <strong>ESP32</strong> בתצורת "Sniffer Promiscuous Mode". הבקר מאזין לתעבורת הרשת בשכבה 2 (Data Link Layer) ובשכבה 3 (Network Layer), תוך התמקדות בפרוטוקול הקריטי ביותר למיפוי רשתות מקומיות: <strong>ARP (Address Resolution Protocol)</strong>.
+    </p>
+    <p>
+      כאשר מכשיר ברשת רוצה לתקשר עם מכשיר אחר, הוא שולח "שדר" (Broadcast) לכלל הרשת ושואל "למי שייכת כתובת ה-IP הזו?". ה-WaveLock Sniffer קולט את השאלה ואת התשובה, ובכך מחלץ בזמן אמת את הנתון החשוב ביותר: הצימוד בין <strong>כתובת ה-IP הלוגית</strong> לבין <strong>כתובת ה-MAC הפיזית</strong> (חומרתית).
+    </p>
+    <p>
+      המידע הגולמי עובר תהליך של פרמוט (Parsing) על גבי המעבד הכפול של ה-ESP32, ומוצג מקומית על גבי <strong>מסך OLED 1.3 אינץ'</strong> לטובת דיבוג בשטח (למשל, הצגת כתובת הראוטר/Gateway). במקביל, הנתונים מוצפנים ומשודרים בפרוטוקול מאובטח (SSL/TLS) אל שרתי <strong>Firebase Realtime Database</strong> בענן, שם הם זמינים לצפייה בלוח הבקרה (Dashboard) מכל מקום בעולם.
+    </p>
+
+    <h2>טכנולוגיות עיקריות וסביבת פיתוח</h2>
+    <p>הפרויקט נבנה תוך שימוש בסט כלים מודרני (Modern Tech Stack) המותאם לפיתוח מערכות משובצות מחשב (Embedded Systems):</p>
+    <ul>
+      <li><strong>Visual Studio Code (VSCode) & PlatformIO</strong> — סביבת הפיתוח הראשית. שימוש ב-PlatformIO מאפשר ניהול ספריות מתקדם, קומפילציה מהירה, וניצול אופטימלי של משאבי הזיכרון המוגבלים של המיקרו-בקר.</li>
+      <li><strong>ESP32 (C++/Arduino Framework)</strong> — קוד הליבה של הסניפר נכתב ב-C++ יעיל, תוך שימוש בספריות רשת (lwIP stack) לטיפול מהיר בחבילות מידע (Packets) ללא השהיות (Latency).</li>
+      <li><strong>Firebase Realtime Database</strong> — מסד נתונים NoSQL מבוסס ענן, המאפשר סנכרון דו-כיווני בזמן אמת בין חומרת הקצה לממשק הווב.</li>
+      <li><strong>OLED Display (I2C Protocol)</strong> — אינטגרציית חומרה להצגת נתונים ויזואלית על גבי המכשיר עצמו, תוך שימוש בפרוטוקול תקשורת טורית I2C לחסכון בפינים (GPIO).</li>
+      <li><strong>Web Dashboard (HTML5, CSS3, JS Module)</strong> — ממשק משתמש רספונסיבי מלא, כולל דארק-מוד (Dark Mode) ומערכת אימות (Authentication) למנהלים.</li>
+    </ul>
+
+    <h2>רכיבי מערכת (חומרה ותוכנה)</h2>
+    <div class="table-scroll">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>רכיב</th>
+            <th>תיאור טכני</th>
+            <th>שימוש בפרויקט</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td data-label="רכיב">ESP32-WROOM-32</td>
+            <td data-label="תיאור">SoC כפול-ליבה, 240MHz, WiFi+BT</td>
+            <td data-label="שימוש">מנוע הסריקה (Sniffer Core), עיבוד תעבורת ARP, וניהול התקשורת מול הענן.</td>
+          </tr>
+          <tr>
+            <td data-label="רכיב">OLED Display 1.3"</td>
+            <td data-label="תיאור">מסך מונוכרום ברזולוציית 128x64</td>
+            <td data-label="שימוש">תצוגת סטטוס חיה, הצגת IP של ה-Gateway (ראוטר) וכמות מכשירים שזוהו.</td>
+          </tr>
+          <tr>
+            <td data-label="רכיב">Firebase Cloud</td>
+            <td data-label="תיאור">Backend-as-a-Service (BaaS) של גוגל</td>
+            <td data-label="שימוש">אחסון מתמשך (Persistence) של לוגים, ניהול משתמשים ואבטחת מידע.</td>
+          </tr>
+          <tr>
+            <td data-label="רכיב">VSCode IDE</td>
+            <td data-label="תיאור">סביבת פיתוח משולבת</td>
+            <td data-label="שימוש">כתיבת קוד C++, דיבוג חומרה, וניהול גרסאות (Git).</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>תהליכי פיתוח ועתיד (Roadmap)</h2>
+    <p>
+      הפיתוח הנוכחי מתמקד ביציבות ובדיוק של זיהוי כתובות ה-MAC. האתגר המרכזי היה ניהול הזיכרון (RAM) של ה-ESP32 בעת טיפול בפרצי תעבורה (Traffic Bursts) ברשתות עמוסות, שנפתר באמצעות שימוש בחוצצים (Buffers) דינמיים.
+    </p>
+
+    <p>
+      <strong>בעתיד, WaveLock מתוכננת להתרחב לכיוונים הבאים:</strong>
+    </p>
+    <ul>
+      <li><strong>זיהוי יצרן (Vendor Lookup) אוטונומי:</strong> שילוב מסד נתונים פנימי (OUI Database) בתוך ה-ESP32 לזיהוי שם היצרן של כל מכשיר לפי ה-MAC שלו, ללא תלות באינטרנט.</li>
+      <li><strong>AI-Based Anomaly Detection:</strong> שילוב מודלים רזים של בינה מלאכותית (TinyML) על גבי השבב, לזיהוי דפוסי התנהגות חשודים ברשת (למשל, מכשיר שמתחיל לשדר בכמויות חריגות).</li>
+      <li><strong>Deep Packet Inspection (DPI) מוגבל:</strong> ניתוח עמוק יותר של כותרות חבילות (Packet Headers) בפרוטוקולים נוספים מעבר ל-ARP, כגון DHCP ו-mDNS, לקבלת תמונה עשירה יותר על סוגי המכשירים.</li>
+    </ul>
+
+    <h2>אזהרה ואתיקה (Cyber Ethics)</h2>
+    <p class="note" style="border-right-color: #ff4757;">
+      <strong>הבהרה חשובה:</strong> מערכת WaveLock פותחה <strong>לצרכים לימודיים ומחקריים בלבד</strong>, במסגרת פרויקט גמר. השימוש בכלים מסוג Sniffer 
+      לניטור רשתות שאינן בבעלותך או ללא אישור מפורש ממנהל הרשת, עלול להוות עבירה על חוקי המחשבים והגנת הפרטיות.
+       הפרויקט נועד להדגים יכולות הגנתיות ודיאגנוסטיות, ואין לעשות בו שימוש זדוני. כל הבדיקות בוצעו בסביבת מעבדה סגורה ומבוקרת.
+    </p>
+
+    <p>לפרטים נוספים, שאלות טכניות, או שיתופי פעולה בתחום אבטחת הסייבר — ניתן ליצור קשר דרך דף <a href="contact.html">צור קשר</a>.</p>
+  </article>
+</main>
+
+<footer class="footer">
+  <div class="container">© WaveLock Systems — 2025 — All rights reserved.</div>
+</footer>
+</body>
+</html>
