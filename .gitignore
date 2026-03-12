@@ -21,3 +21,5 @@ dependencies.lock
 network_scanner/components/u8g2/
 components/u8g2/
 echo "*.mp4" >> .gitignore
+# --- התעלמות מתיקיית התמונות בפרונט ---
+projectIot/img/

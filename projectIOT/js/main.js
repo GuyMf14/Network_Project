@@ -31,15 +31,17 @@ const cardsContainer = document.getElementById('devicesList');
 
 // --- Auth Handling ---
 onAuthStateChanged(auth, (user) => {
-    if (adminContent) handleAdminPageAuth(user);
+    if (adminContent || document.getElementById('nav-topology')) handleAdminPageAuth(user);
     loadDevices(user);
     onRouterIPUpdate((ip) => {
         const el = document.getElementById('routerIp');
         if(el) el.textContent = ip || "Scanning...";
     });
-    if (adminContent && user && user.email === ADMIN_EMAIL) {
-        listenToScanResults();
-        loadMessages();
+    if (user && user.email === ADMIN_EMAIL) {
+        if(adminContent) {
+            listenToScanResults();
+            loadMessages();
+        }
     }
 });
 
@@ -48,19 +50,22 @@ function handleAdminPageAuth(user) {
     const loginBtn = document.getElementById('loginBtn');
     const logoutBtn = document.getElementById('logoutBtn');
     const statusEl = document.getElementById('status');
+    const navTopologyLinks = document.querySelectorAll('#nav-topology');
 
     if (user && user.email === ADMIN_EMAIL) {
         if(statusEl) statusEl.textContent = "מחובר: אדמין";
         if(loginBtn) loginBtn.style.display = 'none';
         if(logoutBtn) logoutBtn.style.display = 'inline-block';
-        adminContent.classList.remove('hidden');
+        if(adminContent) adminContent.classList.remove('hidden');
         if(guestMsg) guestMsg.style.display = 'none';
+        navTopologyLinks.forEach(link => link.style.display = 'inline-block');
     } else {
         if(statusEl) statusEl.textContent = "לא מחובר";
         if(loginBtn) loginBtn.style.display = 'inline-block';
         if(logoutBtn) logoutBtn.style.display = 'none';
-        adminContent.classList.add('hidden');
+        if(adminContent) adminContent.classList.add('hidden');
         if(guestMsg) guestMsg.style.display = 'block';
+        navTopologyLinks.forEach(link => link.style.display = 'none');
     }
 }
 
@@ -166,43 +171,63 @@ function loadDevices(user) {
         
         Object.entries(data).forEach(([key, dev]) => {
             
-            // בדיקה: אם אין יצרן - הפעל זיהוי
+            // בדיקה: אם אין יצרן - הפעל זיהוי מה-API
             if ((!dev.vendor || dev.vendor === "" || dev.vendor === "Unknown" || dev.vendor === "Scanning...") && dev.mac && dev.mac.length > 10) {
                  queueVendorLookup(dev.mac, key);
             }
 
-            const displayName = dev.customName || dev.vendor || 'Unknown Device';
+            // הגדרת משתני תצוגה
             const vendorInfo = dev.vendor || 'Scanning...';
+            // אם יש שם mDNS (customName) נשתמש בו לכותרת הראשית, אחרת נשים את היצרן או "Unknown"
+            const mainTitle = (dev.customName && dev.customName !== "" && dev.customName !== "Unknown") ? dev.customName : (dev.vendor || 'Unknown Device');
 
-            // --- תצוגה (Home) ---
+            // --- תצוגה (Home - קלפים) ---
             if (cardsContainer) {
                 const card = document.createElement('div');
                 card.className = 'device-card';
-                card.innerHTML = `
+                
+                let cardHtml = `
                     <div style="display:flex; justify-content:space-between; align-items:center;">
-                        <h3 style="margin:0; color:#fff; font-size:1.1rem;">${displayName}</h3>
+                        <h3 style="margin:0; color:#fff; font-size:1.1rem; word-break: break-all;">${mainTitle}</h3>
                         <span style="background:#4cc9f0; color:#000; padding:2px 6px; border-radius:4px; font-weight:bold; font-size:0.9rem;">${dev.ip}</span>
                     </div>
                     <div style="margin-top:10px;">
                         <p style="color:#aaa; margin:5px 0; font-size:0.9rem;">MAC: ${dev.mac}</p>
-                        <p style="color:#666; font-size:0.8rem;">${vendorInfo}</p>
-                    </div>
                 `;
+
+                // אם הכותרת הראשית היא השם של ה-mDNS, נוסיף למטה את היצרן בקטן
+                if (mainTitle === dev.customName) {
+                    cardHtml += `<p style="color:#666; font-size:0.8rem;">Vendor: ${vendorInfo}</p>`;
+                }
+                
+                cardHtml += `</div>`;
+                card.innerHTML = cardHtml;
                 cardsContainer.appendChild(card);
             }
 
-            // --- תצוגה (Admin) ---
+            // --- תצוגה (Admin - טבלה) ---
             if (tableBody && user && user.email === ADMIN_EMAIL) {
                 const row = document.createElement('tr');
                 
                 const ipTd = document.createElement('td'); ipTd.textContent = dev.ip;
                 const macTd = document.createElement('td'); macTd.textContent = dev.mac;
                 
+                // --- עמודת היצרן + ה-mDNS ---
                 const vendorTd = document.createElement('td');
-                vendorTd.innerHTML = dev.customName 
-                    ? `<span style="color:#fca311; font-weight:bold;">${dev.customName}</span> <br><small style="color:#aaa;">(${vendorInfo})</small>`
-                    : vendorInfo;
+                let cellHtml = `<div style="font-size:0.95rem; line-height: 1.4;">`;
+                
+                // אם מצאנו שם mDNS (customName), נציג אותו עם תווית
+                if (dev.customName && dev.customName !== "" && dev.customName !== "Unknown") {
+                    cellHtml += `<div><span style="color:#fca311; font-weight:bold;">🏷️ Hostname (mDNS):</span> <span style="color:#fff;">${dev.customName}</span></div>`;
+                }
+                
+                // תמיד נציג את סוג המכשיר / יצרן (Vendor) מתחת
+                cellHtml += `<div><span style="color:#4cc9f0; font-weight:bold;">🏭 Device / Vendor:</span> <span style="color:#aaa;">${vendorInfo}</span></div>`;
+                cellHtml += `</div>`;
+                
+                vendorTd.innerHTML = cellHtml;
 
+                // --- עמודת פעולות וכפתורים ---
                 const actionsTd = document.createElement('td');
                 actionsTd.style.display = 'flex';
                 actionsTd.style.justifyContent = 'flex-end';
@@ -217,7 +242,7 @@ function loadDevices(user) {
                 btnBomb.textContent = 'Bomb 💥';
                 btnBomb.className = 'action-btn btn-bomb';
                 btnBomb.onclick = () => {
-                    if(confirm(`⚠️ אזהרה: להתקיף את ${displayName}? (${dev.mac})\nפעולה זו תנתק את המכשיר מהרשת!`)) {
+                    if(confirm(`⚠️ אזהרה: להתקיף את ${mainTitle}? (${dev.mac})\nפעולה זו תנתק את המכשיר מהרשת!`)) {
                         sendAttackCommand(dev.mac);
                         alert("פקודת התקפה נשלחה!");
                     }

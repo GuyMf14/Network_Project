@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>טופולוגיית רשת - ESP32 Network Tools</title>
+    
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <script type="text/javascript" src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
+
+    <style>
+        :root {
+            --bg-color: #050505;
+            --accent-cyan: #00ffcc;
+            --accent-orange: #fca311;
+            --accent-red: #ff3333;
+            --grid-color: #111111;
+        }
+
+        /* עיצוב כותרת צבאית */
+        .cyber-header {
+            text-align: center;
+            color: var(--accent-cyan);
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            text-shadow: 0 0 8px rgba(0, 255, 204, 0.5);
+            margin-top: 0;
+            border-bottom: 1px solid var(--accent-cyan);
+            display: inline-block;
+            padding-bottom: 10px;
+        }
+
+        .header-container { text-align: center; margin-bottom: 15px; }
+
+        /* קונטיינר הרדאר - הכל מתוחם בתוך הפאנל */
+        .radar-container {
+            background-color: var(--bg-color);
+            border-radius: 8px;
+            padding: 20px;
+            position: relative;
+            /* רקע רדאר / צבאי מוגבל לאזור הזה בלבד */
+            background-image: 
+                linear-gradient(var(--grid-color) 1px, transparent 1px),
+                linear-gradient(90deg, var(--grid-color) 1px, transparent 1px);
+            background-size: 30px 30px;
+            border: 1px solid rgba(0, 255, 204, 0.2);
+            box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.8);
+        }
+
+        /* קונטיינר הגרף */
+        #topology-network {
+            width: 100%;
+            height: 70vh;
+            border: 1px solid var(--accent-cyan);
+            background: rgba(0, 0, 0, 0.5);
+            box-shadow: inset 0 0 20px rgba(0, 255, 204, 0.1), 0 0 15px rgba(0, 0, 0, 0.6);
+            border-radius: 4px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* כוונות (Crosshairs) מרכזיות */
+        .crosshair-h { position: absolute; width: 100%; height: 1px; background: rgba(0, 255, 204, 0.2); top: 50%; left: 0; pointer-events: none;}
+        .crosshair-v { position: absolute; height: 100%; width: 1px; background: rgba(0, 255, 204, 0.2); top: 0; left: 50%; pointer-events: none;}
+
+        /* אנימציית סריקת רדאר */
+        #radar-scan {
+            position: absolute; width: 100%; height: 2px;
+            background: rgba(0, 255, 204, 0.5);
+            box-shadow: 0 0 15px var(--accent-cyan);
+            top: 0; left: 0; pointer-events: none;
+            animation: scan 3s linear infinite;
+        }
+
+        @keyframes scan {
+            0% { top: 0; opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { top: 100%; opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+
+<header>
+  <div class="container nav">
+    <div class="brand">
+      <a class="logo" href="index.html"><img src="img/Logo.png" alt="לוגו האתר"/></a>
+      <div>
+        <div class="brand-title">ESP32 Network Tools</div>
+        <div class="brand-subtitle">טופולוגיית רשת מונפשת</div>
+      </div>
+    </div>
+    <nav id="navLinks" class="nav-links" aria-label="ניווט">
+      <a href="index.html">בית</a>
+      <a href="about.html">אודות</a>
+      <a href="gallery.html">גלריה</a>
+      <a href="contact.html">צור קשר</a>
+      <a href="admin.html">מנהל</a>
+      <a href="topology.html" id="nav-topology" style="display:inline-block;" class="active">טופולוגיית רשת 🕸️</a>
+    </nav>
+  </div>
+</header>
+
+<main class="container">
+  <div class="panel">
+    <div class="radar-container">
+      <div class="header-container">
+          <h2 class="cyber-header">Live Network Topology <i class="fas fa-satellite-dish"></i></h2>
+      </div>
+
+      <div id="topology-network">
+          <div class="crosshair-h"></div>
+          <div class="crosshair-v"></div>
+          <div id="radar-scan"></div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer class="footer">
+  <div class="container">© ESP32 Network Tools — טופולוגיית רשת</div>
+</footer>
+
+<script type="module" src="js/topology.js"></script>
+<script type="module" src="js/main.js"></script>
+
+</body>
+</html>

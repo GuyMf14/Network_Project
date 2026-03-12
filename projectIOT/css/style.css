@@ -246,17 +246,6 @@ h2 { font-size: 1.4rem; border-bottom: 1px solid var(--glass); padding-bottom: 8
 /* =========================================
    אנימציות Sniffer
    ========================================= */
-.pulse { animation: pulseAnim 2s infinite; }
-@keyframes pulseAnim {
-  0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; }
-}
-
-.led-blink { animation: blink 0.5s infinite alternate; }
-@keyframes blink {
-  from { opacity: 0.3; fill: #005577; }
-  to { opacity: 1; fill: #00ffff; box-shadow: 0 0 10px #0ff; }
-}
-/* אנימציות SVG עבור הסניפר */
 .led-blink {
     animation: led-flash 0.8s infinite alternate;
 }
@@ -266,24 +255,46 @@ h2 { font-size: 1.4rem; border-bottom: 1px solid var(--glass); padding-bottom: 8
     to { fill: #00ffff; opacity: 1; filter: drop-shadow(0 0 5px #0ff); }
 }
 
-.wave-anim {
-    animation: wave-expand 2s infinite ease-out;
-    opacity: 0;
+.anim-step-0, .anim-step-1, .anim-step-2, .anim-step-3 {
+  opacity: 0;
 }
 
-.delay-1 { animation-delay: 1s; }
-
-@keyframes wave-expand {
-    0% { r: 10; opacity: 1; stroke-width: 3; }
-    100% { r: 80; opacity: 0; stroke-width: 1; }
+/* שלב 0 - נקודה אמצעית וצל קטן */
+.anim-step-0 { animation: syncAnim0 4s infinite; }
+@keyframes syncAnim0 {
+  0%, 95% { opacity: 1; }
+  96%, 100% { opacity: 0; }
 }
 
-.bolt-anim {
-    animation: bolt-flicker 0.2s infinite;
+/* שלב 1 - קשת ראשונה וצל שני */
+.anim-step-1 { animation: syncAnim1 4s infinite; }
+@keyframes syncAnim1 {
+  0%, 24.9% { opacity: 0; }
+  25%, 95% { opacity: 1; }
+  96%, 100% { opacity: 0; }
 }
 
-@keyframes bolt-flicker {
-    0% { opacity: 1; transform: translateY(0); }
-    50% { opacity: 0.2; transform: translateY(-2px); }
-    100% { opacity: 1; transform: translateY(0); }
+/* שלב 2 - קשת שנייה וצל שלישי */
+.anim-step-2 { animation: syncAnim2 4s infinite; }
+@keyframes syncAnim2 {
+  0%, 49.9% { opacity: 0; }
+  50%, 95% { opacity: 1; }
+  96%, 100% { opacity: 0; }
 }
+
+/* שלב 3 - קשת שלישית וצל רביעי */
+.anim-step-3 { animation: syncAnim3 4s infinite; }
+@keyframes syncAnim3 {
+  0%, 74.9% { opacity: 0; }
+  75%, 95% { opacity: 1; }
+  96%, 100% { opacity: 0; }
+}
+
+/* הבהוב לברקים */
+.bolt-flicker {
+  animation: flicker 0.1s infinite alternate;
+}
+@keyframes flicker {
+  0% { opacity: 1; filter: drop-shadow(0 0 5px #4cc9f0); }
+  100% { opacity: 0.3; filter: none; }
+}

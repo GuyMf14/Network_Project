@@ -22,6 +22,7 @@
       <a href="gallery.html">גלריה</a>
       <a href="contact.html" class="active">צור קשר</a>
        <a href="admin.html">מנהל</a>
+       <a href="topology.html" id="nav-topology" style="display:none;">טופולוגיית רשת 🕸️</a>
     </nav>
   </div>
 </header>
@@ -75,7 +76,7 @@
 <script type="module">
   import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
   import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-  import { saveContactMessage } from './js/firebaseClient.js';
+  import { saveContactMessage } from './js/firebaseclient.js';
 
   const firebaseConfig = {
     apiKey: "AIzaSyBvF4lno_CMn7ygtuXhdgICXS_wB8Q5rFc",
@@ -89,8 +90,13 @@
   const auth = getAuth(app);
   window.authReady = false;
 
-  onAuthStateChanged(auth, (user) => { window.authReady = !!user; });
-  signInAnonymously(auth).catch(console.warn);
+  onAuthStateChanged(auth, (user) => { 
+      if (user) {
+          window.authReady = true; 
+      } else {
+          signInAnonymously(auth).catch(console.warn);
+      }
+  });
 
   const form = document.getElementById('contactForm');
   form?.addEventListener('submit', async (e) => {
@@ -114,5 +120,6 @@
     }
   });
 </script>
+<script type="module" src="js/main.js"></script>
 </body>
 </html>

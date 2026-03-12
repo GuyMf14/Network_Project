@@ -94,3 +94,9 @@ export function onMessagesUpdate(callback) {
         callback(snap.val());
     });
 }
+
+export function onAttackTargetUpdate(callback) {
+    onValue(ref(db, "commands/attack_target"), (snap) => {
+        callback(snap.val());
+    });
+}

@@ -8,6 +8,7 @@ export const LOCAL_MAC_DB = {
     "2C:3B:70:E5:F2:8F": "Guy's PC",
     "38:65:B2:11:30:35": "Guy's Iphone",
     "70:F9:4A:15:91:92": "Guy's iPad",
+    "F0:D7:93:F0:4F:62": "Yaeli's iPhone", 
     "B0:44:9C:02:89:AB": "Yale Camera D6PF1000W9", // המצלמה הספציפית שלך
     
     // ==========================================
